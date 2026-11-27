@@ -17,20 +17,14 @@ Built to orchestrate the entire learner lifecycle:
 
 ---
 
-## 2. Default Test Credentials (7 Staff Roles)
+## 2. Active Credentials (2 Streamlined Roles)
 
-The application includes a convenient one-click demo role switcher on `/login` and supports direct login with password `Password@123`:
+The application includes a clean one-click role switcher on `/login` and supports direct login:
 
 | Role | Name | Email | Password | Primary Scope |
 | :--- | :--- | :--- | :--- | :--- |
-| **Super Admin** | Shantayya | `superadmin@learnerskart.com` | `Password@123` | Full system access, all business records, settings |
-| **Admin** | Shantayya | `admin@learnerskart.com` | `Password@123` | Manage leads, courses, batches, employees, payments |
-| **Sales Manager** | Shantayya | `manager@learnerskart.com` | `Password@123` | Pipeline oversight, team assignments, revenue reports |
-| **Sales Representative** | Sales Representative 1 | `rep1@learnerskart.com` | `Password@123` | Assigned leads, calls, deals, follow-up calendar |
-| **Sales Representative** | Sales Representative 2 | `rep2@learnerskart.com` | `Password@123` | Inbound lead management, outbound qualification |
-| **Academic Counsellor** | Academic Counsellor | `counsellor@learnerskart.com` | `Password@123` | Academic counselling, learner onboarding |
-| **Technical Trainer** | Technical Trainer | `trainer@learnerskart.com` | `Password@123` | Batch schedule, learner progress, attendance |
-| **Finance & Accounts** | Finance & Accounts Officer | `accounts@learnerskart.com` | `Password@123` | Invoicing, payments reconciliation, GST reports |
+| **Admin** | Shantayya | `admin@learnerskart.com` | `Admin@123` | Full system access, all business records, settings |
+| **Sales Representative** | Sales Representative | `rep@learnerskart.com` | `Rep@123` | Inbound leads, calls, deals, follow-up calendar |
 
 ---
 
