@@ -1,0 +1,772 @@
+// =============================================================================
+// LearnersKart CRM - Enterprise Education CRM
+// Prisma Schema Definition
+// Database: PostgreSQL 18
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// -----------------------------------------------------------------------------
+// ENUMS
+// -----------------------------------------------------------------------------
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  SALES_MANAGER
+  SALES_REPRESENTATIVE
+  COUNSELLOR
+  TRAINER
+  ACCOUNTS
+  LEARNER
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  INTERESTED
+  COUNSELLING_SCHEDULED
+  FOLLOW_UP
+  NOT_INTERESTED
+  LOST
+  CONVERTED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum LeadSource {
+  WEBSITE
+  GOOGLE_ADS
+  FACEBOOK_ADS
+  INSTAGRAM
+  LINKEDIN
+  WHATSAPP
+  PHONE_CALL
+  REFERRAL
+  ORGANIC_SEARCH
+  OTHER
+}
+
+enum DealStage {
+  QUALIFIED
+  COUNSELLING_DONE
+  QUOTE_SENT
+  PAYMENT_PENDING
+  WON
+  LOST
+}
+
+enum TrainingMode {
+  LIVE_ONLINE
+  CLASSROOM
+  HYBRID
+  SELF_PACED
+  CORPORATE
+}
+
+enum BatchStatus {
+  UPCOMING
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+enum LearnerStatus {
+  ENROLLED
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  ON_HOLD
+  DROPPED_OUT
+}
+
+enum CertificateEligibility {
+  NOT_ELIGIBLE
+  ELIGIBLE
+  PROCESSING
+  ISSUED
+}
+
+enum CertificateType {
+  LEARNERSKART_COMPLETION
+  EXTERNAL_CERTIFICATION
+}
+
+enum CertificateStatus {
+  NOT_ELIGIBLE
+  ELIGIBLE
+  PROCESSING
+  ISSUED
+  VERIFIED
+  EXPIRED
+}
+
+enum PaymentMethod {
+  RAZORPAY
+  BANK_TRANSFER
+  UPI
+  CREDIT_CARD
+  DEBIT_CARD
+  CHEQUE
+  CASH
+}
+
+enum PaymentStatus {
+  PENDING
+  PARTIALLY_PAID
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum GstType {
+  CGST_SGST
+  IGST
+  EXEMPTED
+}
+
+enum CallOutcome {
+  CONNECTED
+  NOT_ANSWERED
+  BUSY
+  SWITCHED_OFF
+  INTERESTED
+  NOT_INTERESTED
+  CALL_BACK_REQUESTED
+}
+
+enum FollowUpType {
+  CALL
+  EMAIL
+  WHATSAPP
+  COUNSELLING_SESSION
+  MEETING
+}
+
+enum FollowUpStatus {
+  PENDING
+  COMPLETED
+  MISSED
+  CANCELLED
+}
+
+enum ActivityType {
+  LEAD_CREATED
+  STATUS_UPDATED
+  NOTE_ADDED
+  CALL_LOGGED
+  FOLLOW_UP_SCHEDULED
+  FOLLOW_UP_COMPLETED
+  COUNSELLING_SCHEDULED
+  ASSIGNMENT_CHANGED
+  CONVERTED_TO_DEAL
+  ENROLMENT_CREATED
+  PAYMENT_RECORDED
+  CERTIFICATE_ISSUED
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  EXPORT
+  STATUS_CHANGE
+  LOGIN
+  PERMISSION_CHANGE
+}
+
+// -----------------------------------------------------------------------------
+// USER & EMPLOYEE MANAGEMENT
+// -----------------------------------------------------------------------------
+
+model User {
+  id            String    @id @default(uuid())
+  name          String
+  email         String    @unique
+  passwordHash  String    @map("password_hash")
+  role          Role      @default(SALES_REPRESENTATIVE)
+  phone         String?
+  avatarUrl     String?   @map("avatar_url")
+  isActive      Boolean   @default(true) @map("is_active")
+  emailVerified DateTime? @map("email_verified")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  // 1:1 Employee Profile
+  employeeProfile EmployeeProfile?
+
+  // Assignments & Ownership
+  assignedLeads        Lead[]          @relation("AssignedSalesRepresentative")
+  createdLeads         Lead[]          @relation("LeadCreator")
+  assignedDeals        Deal[]          @relation("AssignedDealRep")
+  counselledLearners   Learner[]       @relation("AssignedCounsellor")
+  trainedBatches       Batch[]         @relation("BatchTrainer")
+  loggedCalls          Call[]          @relation("CallAgent")
+  assignedFollowUps    FollowUp[]      @relation("FollowUpAssignee")
+  recordedPayments     Payment[]       @relation("PaymentRecordedBy")
+  verifiedCertificates Certificate[]   @relation("CertificateVerifiedBy")
+  activityLogs         LeadActivity[]  @relation("ActivityActor")
+  notifications        Notification[]
+  auditLogs            AuditLog[]      @relation("AuditUser")
+
+  @@index([role])
+  @@index([isActive])
+  @@map("users")
+}
+
+model EmployeeProfile {
+  id                      String    @id @default(uuid())
+  userId                  String    @unique @map("user_id")
+  employeeCode            String    @unique @map("employee_code")
+  department              String    @default("Sales")
+  designation             String    @default("Sales Executive")
+  joiningDate             DateTime  @default(now()) @map("joining_date")
+  targetMonthlyRevenue    Decimal   @default(0.00) @map("target_monthly_revenue") @db.Decimal(12, 2)
+  targetMonthlyEnrolments  Int       @default(0) @map("target_monthly_enrolments")
+  isActive                Boolean   @default(true) @map("is_active")
+  createdAt               DateTime  @default(now()) @map("created_at")
+  updatedAt               DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([department])
+  @@map("employee_profiles")
+}
+
+// -----------------------------------------------------------------------------
+// COURSE & BATCH MANAGEMENT
+// -----------------------------------------------------------------------------
+
+model Course {
+  id                    String        @id @default(uuid())
+  courseCode            String        @unique @map("course_code")
+  name                  String
+  category              String
+  certificationProvider String        @map("certification_provider")
+  description           String        @db.Text
+  curriculumSummary     String?       @map("curriculum_summary") @db.Text
+  durationHours         Int           @default(35) @map("duration_hours")
+  trainingMode          TrainingMode  @default(LIVE_ONLINE) @map("training_mode")
+  basePrice             Decimal       @map("base_price") @db.Decimal(10, 2)
+  discountAmount        Decimal       @default(0.00) @map("discount_amount") @db.Decimal(10, 2)
+  pdusAwarded           Int?          @default(35) @map("pdus_awarded")
+  isActive              Boolean       @default(true) @map("is_active")
+  courseUrl             String?       @map("course_url")
+  thumbnailUrl          String?       @map("thumbnail_url")
+  createdAt             DateTime      @default(now()) @map("created_at")
+  updatedAt             DateTime      @updatedAt @map("updated_at")
+
+  leads        Lead[]
+  deals        Deal[]
+  batches      Batch[]
+  enrolments   Enrolment[]
+  certificates Certificate[]
+
+  @@index([category])
+  @@index([certificationProvider])
+  @@index([isActive])
+  @@map("courses")
+}
+
+model Batch {
+  id              String       @id @default(uuid())
+  batchCode       String       @unique @map("batch_code")
+  name            String
+  courseId        String       @map("course_id")
+  trainerId       String?      @map("trainer_id")
+  startDate       DateTime     @map("start_date")
+  endDate         DateTime     @map("end_date")
+  scheduleDetails String       @map("schedule_details")
+  trainingMode    TrainingMode @default(LIVE_ONLINE) @map("training_mode")
+  seatCapacity    Int          @default(30) @map("seat_capacity")
+  seatsFilled     Int          @default(0) @map("seats_filled")
+  status          BatchStatus  @default(UPCOMING)
+  meetingLink     String?      @map("meeting_link")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+
+  course     Course      @relation(fields: [courseId], references: [id])
+  trainer    User?       @relation("BatchTrainer", fields: [trainerId], references: [id])
+  deals      Deal[]
+  enrolments Enrolment[]
+
+  @@index([courseId])
+  @@index([trainerId])
+  @@index([status])
+  @@map("batches")
+}
+
+// -----------------------------------------------------------------------------
+// LEAD MANAGEMENT & DPDP CONSENT
+// -----------------------------------------------------------------------------
+
+model Lead {
+  id                     String      @id @default(uuid())
+  leadCode               String      @unique @map("lead_code")
+  fullName               String      @map("full_name")
+  email                  String
+  phoneNumber            String      @map("phone_number")
+  whatsappNumber         String?     @map("whatsapp_number")
+  city                   String?
+  state                  String?     @default("Karnataka")
+  country                String      @default("India")
+  interestedCourseId     String?     @map("interested_course_id")
+  leadSource             LeadSource  @default(WEBSITE) @map("lead_source")
+  campaign               String?
+  assignedSalesRepId     String?     @map("assigned_sales_rep_id")
+  createdById            String?     @map("created_by_id")
+  leadStatus             LeadStatus  @default(NEW) @map("lead_status")
+  priority               Priority    @default(MEDIUM)
+  lastContactedDate      DateTime?   @map("last_contacted_date")
+  nextFollowUpDate       DateTime?   @map("next_follow_up_date")
+  notes                  String?     @db.Text
+  expectedRevenue        Decimal?    @map("expected_revenue") @db.Decimal(10, 2)
+
+  utmSource              String?     @map("utm_source")
+  utmMedium              String?     @map("utm_medium")
+  utmCampaign            String?     @map("utm_campaign")
+  utmTerm                String?     @map("utm_term")
+  utmContent             String?     @map("utm_content")
+  landingPageUrl         String?     @map("landing_page_url")
+
+  consentObtained        Boolean     @default(true) @map("consent_obtained")
+  consentTimestamp       DateTime    @default(now()) @map("consent_timestamp")
+  consentPurpose         String?     @default("Contact regarding course information and training consultation") @map("consent_purpose")
+  ipAddress              String?     @map("ip_address")
+
+  createdAt              DateTime    @default(now()) @map("created_at")
+  updatedAt              DateTime    @updatedAt @map("updated_at")
+
+  course                 Course?     @relation(fields: [interestedCourseId], references: [id])
+  assignedSalesRep       User?       @relation("AssignedSalesRepresentative", fields: [assignedSalesRepId], references: [id])
+  createdBy              User?       @relation("LeadCreator", fields: [createdById], references: [id])
+  convertedContact       Contact?    @relation("LeadToContact")
+  activities             LeadActivity[]
+  calls                  Call[]
+  followUps              FollowUp[]
+
+  @@index([email])
+  @@index([phoneNumber])
+  @@index([leadStatus])
+  @@index([leadSource])
+  @@index([assignedSalesRepId])
+  @@index([interestedCourseId])
+  @@index([createdAt])
+  @@map("leads")
+}
+
+// -----------------------------------------------------------------------------
+// CONTACTS & SALES PIPELINE (DEALS)
+// -----------------------------------------------------------------------------
+
+model Contact {
+  id                   String      @id @default(uuid())
+  contactCode          String      @unique @map("contact_code")
+  fullName             String      @map("full_name")
+  email                String      @unique
+  phoneNumber          String      @map("phone_number")
+  whatsappNumber       String?     @map("whatsapp_number")
+  city                 String?
+  state                String?     @default("Karnataka")
+  country              String      @default("India")
+  companyName          String?     @map("company_name")
+  jobTitle             String?     @map("job_title")
+  convertedFromLeadId  String?     @unique @map("converted_from_lead_id")
+  createdAt            DateTime    @default(now()) @map("created_at")
+  updatedAt            DateTime    @updatedAt @map("updated_at")
+
+  convertedFromLead    Lead?       @relation("LeadToContact", fields: [convertedFromLeadId], references: [id])
+  deals                Deal[]
+  calls                Call[]
+  learnerProfile       Learner?    @relation("ContactToLearner")
+
+  @@index([phoneNumber])
+  @@map("contacts")
+}
+
+model Deal {
+  id                 String       @id @default(uuid())
+  dealCode           String       @unique @map("deal_code")
+  title              String
+  contactId          String       @map("contact_id")
+  courseId           String       @map("course_id")
+  batchId            String?      @map("batch_id")
+  assignedRepId      String?      @map("assigned_rep_id")
+  stage              DealStage    @default(QUALIFIED)
+  dealValue          Decimal      @map("deal_value") @db.Decimal(10, 2)
+  expectedCloseDate  DateTime?    @map("expected_close_date")
+  lossReason         String?      @map("loss_reason")
+  notes              String?      @db.Text
+  createdAt          DateTime     @default(now()) @map("created_at")
+  updatedAt          DateTime     @updatedAt @map("updated_at")
+
+  contact            Contact      @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  course             Course       @relation(fields: [courseId], references: [id])
+  batch              Batch?       @relation(fields: [batchId], references: [id])
+  assignedRep        User?        @relation("AssignedDealRep", fields: [assignedRepId], references: [id])
+  enrolment          Enrolment?   @relation("DealToEnrolment")
+  payments           Payment[]
+  followUps          FollowUp[]
+
+  @@index([stage])
+  @@index([assignedRepId])
+  @@index([courseId])
+  @@map("deals")
+}
+
+// -----------------------------------------------------------------------------
+// LEARNER MANAGEMENT & ENROLMENTS
+// -----------------------------------------------------------------------------
+
+model Learner {
+  id                   String        @id @default(uuid())
+  learnerCode          String        @unique @map("learner_code")
+  contactId            String?       @unique @map("contact_id")
+  fullName             String        @map("full_name")
+  email                String        @unique
+  phoneNumber          String        @map("phone_number")
+  whatsappNumber       String?       @map("whatsapp_number")
+  city                 String?
+  state                String?       @default("Karnataka")
+  country              String        @default("India")
+  assignedCounsellorId String?       @map("assigned_counsellor_id")
+  internalNotes        String?       @map("internal_notes") @db.Text
+  createdAt            DateTime      @default(now()) @map("created_at")
+  updatedAt            DateTime      @updatedAt @map("updated_at")
+
+  contact              Contact?      @relation("ContactToLearner", fields: [contactId], references: [id])
+  assignedCounsellor   User?         @relation("AssignedCounsellor", fields: [assignedCounsellorId], references: [id])
+  enrolments           Enrolment[]
+  payments             Payment[]
+  certificates         Certificate[]
+  calls                Call[]
+  followUps            FollowUp[]
+
+  @@index([phoneNumber])
+  @@index([assignedCounsellorId])
+  @@map("learners")
+}
+
+model Enrolment {
+  id                     String                 @id @default(uuid())
+  enrolmentCode          String                 @unique @map("enrolment_code")
+  learnerId              String                 @map("learner_id")
+  courseId               String                 @map("course_id")
+  batchId                String?                @map("batch_id")
+  dealId                 String?                @unique @map("deal_id")
+  enrolmentDate          DateTime               @default(now()) @map("enrolment_date")
+  learningStatus         LearnerStatus          @default(ENROLLED) @map("learning_status")
+  
+  progressPercentage     Decimal                @default(0.00) @map("progress_percentage") @db.Decimal(5, 2)
+  attendancePercentage   Decimal                @default(0.00) @map("attendance_percentage") @db.Decimal(5, 2)
+  mockExamScore          Decimal?               @map("mock_exam_score") @db.Decimal(5, 2)
+  completionDate         DateTime?              @map("completion_date")
+  certificateEligibility CertificateEligibility @default(NOT_ELIGIBLE) @map("certificate_eligibility")
+  
+  lmsUserId              String?                @map("lms_user_id")
+  lmsSyncedAt            DateTime?              @map("lms_synced_at")
+
+  createdAt              DateTime               @default(now()) @map("created_at")
+  updatedAt              DateTime               @updatedAt @map("updated_at")
+
+  learner                Learner                @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+  course                 Course                 @relation(fields: [courseId], references: [id])
+  batch                  Batch?                 @relation(fields: [batchId], references: [id])
+  deal                   Deal?                  @relation("DealToEnrolment", fields: [dealId], references: [id])
+  payments               Payment[]
+  certificates           Certificate[]
+
+  @@index([learnerId])
+  @@index([courseId])
+  @@index([batchId])
+  @@index([learningStatus])
+  @@map("enrolments")
+}
+
+// -----------------------------------------------------------------------------
+// PAYMENTS, GST INVOICES & REVENUE
+// -----------------------------------------------------------------------------
+
+model Payment {
+  id                   String        @id @default(uuid())
+  paymentCode          String        @unique @map("payment_code")
+  invoiceNumber        String        @unique @map("invoice_number")
+  learnerId            String        @map("learner_id")
+  enrolmentId          String?       @map("enrolment_id")
+  dealId               String?       @map("deal_id")
+  
+  totalCourseFee       Decimal       @map("total_course_fee") @db.Decimal(10, 2)
+  discountAmount       Decimal       @default(0.00) @map("discount_amount") @db.Decimal(10, 2)
+  taxableAmount        Decimal       @map("taxable_amount") @db.Decimal(10, 2)
+  gstType              GstType       @default(CGST_SGST) @map("gst_type")
+  cgstRate             Decimal       @default(9.00) @map("cgst_rate") @db.Decimal(5, 2)
+  cgstAmount           Decimal       @default(0.00) @map("cgst_amount") @db.Decimal(10, 2)
+  sgstRate             Decimal       @default(9.00) @map("sgst_rate") @db.Decimal(5, 2)
+  sgstAmount           Decimal       @default(0.00) @map("sgst_amount") @db.Decimal(10, 2)
+  igstRate             Decimal       @default(18.00) @map("igst_rate") @db.Decimal(5, 2)
+  igstAmount           Decimal       @default(0.00) @map("igst_amount") @db.Decimal(10, 2)
+  totalAmountPayable   Decimal       @map("total_amount_payable") @db.Decimal(10, 2)
+  amountPaid           Decimal       @map("amount_paid") @db.Decimal(10, 2)
+  balanceRemaining     Decimal       @default(0.00) @map("balance_remaining") @db.Decimal(10, 2)
+
+  instalmentNumber     Int           @default(1) @map("instalment_number")
+  totalInstalments     Int           @default(1) @map("total_instalments")
+  dueDate              DateTime?     @map("due_date")
+  paymentDate          DateTime?     @map("payment_date")
+  
+  paymentMethod        PaymentMethod @default(RAZORPAY) @map("payment_method")
+  paymentStatus        PaymentStatus @default(PENDING) @map("payment_status")
+  transactionReference String?       @map("transaction_reference")
+  
+  razorpayOrderId      String?       @map("razorpay_order_id")
+  razorpayPaymentId    String?       @map("razorpay_payment_id")
+  razorpayLinkId       String?       @map("razorpay_link_id")
+  razorpayLinkUrl      String?       @map("razorpay_link_url")
+
+  billingName          String        @map("billing_name")
+  billingEmail         String        @map("billing_email")
+  billingPhone         String        @map("billing_phone")
+  billingAddress       String?       @map("billing_address")
+  billingState         String        @default("Karnataka") @map("billing_state")
+  billingGstin         String?       @map("billing_gstin")
+  receiptPdfUrl        String?       @map("receipt_pdf_url")
+
+  recordedById         String?       @map("recorded_by_id")
+  createdAt            DateTime      @default(now()) @map("created_at")
+  updatedAt            DateTime      @updatedAt @map("updated_at")
+
+  learner              Learner       @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+  enrolment            Enrolment?    @relation(fields: [enrolmentId], references: [id])
+  deal                 Deal?         @relation(fields: [dealId], references: [id])
+  recordedBy           User?         @relation("PaymentRecordedBy", fields: [recordedById], references: [id])
+
+  @@index([learnerId])
+  @@index([enrolmentId])
+  @@index([paymentStatus])
+  @@index([paymentDate])
+  @@map("payments")
+}
+
+// -----------------------------------------------------------------------------
+// CERTIFICATE MANAGEMENT
+// -----------------------------------------------------------------------------
+
+model Certificate {
+  id                  String            @id @default(uuid())
+  certificateCode     String            @unique @map("certificate_code")
+  learnerId           String            @map("learner_id")
+  courseId            String            @map("course_id")
+  enrolmentId         String?           @map("enrolment_id")
+  certificateType     CertificateType   @default(LEARNERSKART_COMPLETION) @map("certificate_type")
+  issuingOrganization String            @default("LearnersKart") @map("issuing_organization")
+  certificateName     String            @map("certificate_name")
+  
+  completionDate      DateTime          @map("completion_date")
+  issueDate           DateTime?         @map("issue_date")
+  expiryDate          DateTime?         @map("expiry_date")
+  certificateNumber   String?           @unique @map("certificate_number")
+  certificateStatus   CertificateStatus @default(ELIGIBLE) @map("certificate_status")
+  verificationUrl     String?           @map("verification_url")
+  certificatePdfUrl   String?           @map("certificate_pdf_url")
+  pdusEarned          Int?              @default(35) @map("pdus_earned")
+
+  externalExamDate    DateTime?         @map("external_exam_date")
+  externalScore       String?           @map("external_score")
+  verifiedById        String?           @map("verified_by_id")
+  verificationNotes   String?           @map("verification_notes") @db.Text
+
+  createdAt           DateTime          @default(now()) @map("created_at")
+  updatedAt           DateTime          @updatedAt @map("updated_at")
+
+  learner             Learner           @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+  course              Course            @relation(fields: [courseId], references: [id])
+  enrolment           Enrolment?        @relation(fields: [enrolmentId], references: [id])
+  verifiedBy          User?             @relation("CertificateVerifiedBy", fields: [verifiedById], references: [id])
+
+  @@index([learnerId])
+  @@index([courseId])
+  @@index([certificateStatus])
+  @@index([certificateType])
+  @@map("certificates")
+}
+
+// -----------------------------------------------------------------------------
+// CALL TRACKING & FOLLOW-UPS
+// -----------------------------------------------------------------------------
+
+model Call {
+  id               String       @id @default(uuid())
+  leadId           String?      @map("lead_id")
+  contactId        String?      @map("contact_id")
+  learnerId        String?      @map("learner_id")
+  employeeId       String       @map("employee_id")
+  phoneNumber      String       @map("phone_number")
+  callDateTime     DateTime     @default(now()) @map("call_date_time")
+  durationSeconds  Int          @default(0) @map("duration_seconds")
+  outcome          CallOutcome  @default(CONNECTED)
+  discussionNotes  String       @map("discussion_notes") @db.Text
+  nextFollowUpDate DateTime?    @map("next_follow_up_date")
+  nextAction       String?      @map("next_action")
+  recordingUrl     String?      @map("recording_url")
+  createdAt        DateTime     @default(now()) @map("created_at")
+
+  lead             Lead?        @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  contact          Contact?     @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  learner          Learner?     @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+  employee         User         @relation("CallAgent", fields: [employeeId], references: [id])
+
+  @@index([leadId])
+  @@index([employeeId])
+  @@index([callDateTime])
+  @@index([outcome])
+  @@map("calls")
+}
+
+model FollowUp {
+  id              String         @id @default(uuid())
+  leadId          String?        @map("lead_id")
+  dealId          String?        @map("deal_id")
+  learnerId       String?        @map("learner_id")
+  assignedToId    String         @map("assigned_to_id")
+  scheduledDate   DateTime       @map("scheduled_date")
+  title           String
+  type            FollowUpType   @default(CALL)
+  status          FollowUpStatus @default(PENDING)
+  completionNotes String?        @map("completion_notes") @db.Text
+  completedAt     DateTime?      @map("completed_at")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+
+  lead            Lead?          @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  deal            Deal?          @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  learner         Learner?       @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+  assignee        User           @relation("FollowUpAssignee", fields: [assignedToId], references: [id])
+
+  @@index([assignedToId])
+  @@index([scheduledDate])
+  @@index([status])
+  @@map("follow_ups")
+}
+
+// -----------------------------------------------------------------------------
+// LEAD ACTIVITIES & AUDIT LOGS
+// -----------------------------------------------------------------------------
+
+model LeadActivity {
+  id           String       @id @default(uuid())
+  leadId       String       @map("lead_id")
+  actorId      String?      @map("actor_id")
+  activityType ActivityType @map("activity_type")
+  description  String       @db.Text
+  metadata     Json?
+  createdAt    DateTime     @default(now()) @map("created_at")
+
+  lead         Lead         @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  actor        User?        @relation("ActivityActor", fields: [actorId], references: [id])
+
+  @@index([leadId])
+  @@index([createdAt])
+  @@map("lead_activities")
+}
+
+model AuditLog {
+  id         String      @id @default(uuid())
+  userId     String?     @map("user_id")
+  entityType String      @map("entity_type")
+  entityId   String      @map("entity_id")
+  action     AuditAction
+  oldValues  Json?       @map("old_values")
+  newValues  Json?       @map("new_values")
+  ipAddress  String?     @map("ip_address")
+  createdAt  DateTime    @default(now()) @map("created_at")
+
+  user       User?       @relation("AuditUser", fields: [userId], references: [id])
+
+  @@index([entityType, entityId])
+  @@index([userId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// -----------------------------------------------------------------------------
+// WEBSITE EVENTS, CAMPAIGNS & NOTIFICATIONS
+// -----------------------------------------------------------------------------
+
+model WebsiteEvent {
+  id                 String   @id @default(uuid())
+  anonymousSessionId String   @map("anonymous_session_id")
+  eventName          String   @map("event_name")
+  pageUrl            String   @map("page_url")
+  pageTitle          String?  @map("page_title")
+  referrer           String?
+  utmSource          String?  @map("utm_source")
+  utmMedium          String?  @map("utm_medium")
+  utmCampaign        String?  @map("utm_campaign")
+  deviceCategory     String?  @map("device_category")
+  country            String?  @default("India")
+  city               String?
+  ipHash             String?  @map("ip_hash")
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  @@index([anonymousSessionId])
+  @@index([eventName])
+  @@index([createdAt])
+  @@map("website_events")
+}
+
+model Campaign {
+  id          String    @id @default(uuid())
+  name        String
+  code        String    @unique
+  utmSource   String    @map("utm_source")
+  utmMedium   String    @map("utm_medium")
+  utmCampaign String    @map("utm_campaign")
+  startDate   DateTime  @map("start_date")
+  endDate     DateTime? @map("end_date")
+  budget      Decimal   @default(0.00) @db.Decimal(10, 2)
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@index([code])
+  @@index([isActive])
+  @@map("campaigns")
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  title     String
+  message   String   @db.Text
+  type      String   @default("INFO")
+  actionUrl String?  @map("action_url")
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+model SystemSetting {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  value       String   @db.Text
+  description String?
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("system_settings")
+}

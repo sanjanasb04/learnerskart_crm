@@ -1,0 +1,41 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: learnerskart_crm_db
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgrespassword
+      POSTGRES_DB: learnerskart_crm
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d learnerskart_crm"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  crm_app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: learnerskart_crm_app
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "postgresql://postgres:postgrespassword@db:5432/learnerskart_crm?schema=public"
+      JWT_SECRET: "learnerskart_enterprise_super_secret_jwt_key_2026"
+      NODE_ENV: "production"
+      PORT: 3000
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:
+    driver: local
