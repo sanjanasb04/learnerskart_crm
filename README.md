@@ -23,7 +23,7 @@ The application includes a clean one-click role switcher on `/login` and support
 
 | Role | Name | Email | Password | Primary Scope |
 | :--- | :--- | :--- | :--- | :--- |
-| **Admin** | Shantayya | `admin@learnerskart.com` | `Admin@123` | Full system access, all business records, settings |
+| **Admin** | Admin | `admin@learnerskart.com` | `Admin@123` | Full system access, all business records, settings |
 | **Sales Representative** | Sales Representative | `rep@learnerskart.com` | `Rep@123` | Inbound leads, calls, deals, follow-up calendar |
 
 ---

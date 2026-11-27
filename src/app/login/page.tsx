@@ -17,7 +17,7 @@ import {
 const DEMO_ACCOUNTS = [
   {
     role: "ADMIN",
-    name: "Shantayya",
+    name: "Admin",
     email: "admin@learnerskart.com",
     pass: "Admin@123",
     badge: "Full System Access",
