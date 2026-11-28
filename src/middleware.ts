@@ -8,7 +8,8 @@ const JWT_SECRET = new TextEncoder().encode(
 const PUBLIC_PATHS = [
   "/login",
   "/api/auth/login",
-  "/api/lead-capture", // Public webhook for website integration
+  "/api/lead-capture", // Public webhook for website lead ingestion
+  "/api/website-events", // Public tracker for website visitors & page views
   "/_next",
   "/favicon.ico",
   "/static",
