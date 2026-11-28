@@ -58,8 +58,8 @@ export async function POST(req: NextRequest) {
       const course = await prisma.course.findFirst({
         where: {
           OR: [
-            { name: { contains: courseName, mode: "insensitive" } },
-            { courseCode: { contains: courseName, mode: "insensitive" } },
+            { name: { contains: courseName } },
+            { courseCode: { contains: courseName } },
           ],
         },
       });

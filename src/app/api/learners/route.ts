@@ -15,11 +15,11 @@ export async function GET(req: NextRequest) {
     const where: any = {};
     if (search) {
       where.OR = [
-        { fullName: { contains: search, mode: "insensitive" } },
-        { email: { contains: search, mode: "insensitive" } },
-        { phoneNumber: { contains: search, mode: "insensitive" } },
-        { learnerCode: { contains: search, mode: "insensitive" } },
-        { city: { contains: search, mode: "insensitive" } },
+        { fullName: { contains: search } },
+        { email: { contains: search } },
+        { phoneNumber: { contains: search } },
+        { learnerCode: { contains: search } },
+        { city: { contains: search } },
       ];
     }
 

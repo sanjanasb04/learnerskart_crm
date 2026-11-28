@@ -34,11 +34,11 @@ export async function GET(req: NextRequest) {
 
     if (search) {
       where.OR = [
-        { fullName: { contains: search, mode: "insensitive" } },
-        { email: { contains: search, mode: "insensitive" } },
-        { phoneNumber: { contains: search, mode: "insensitive" } },
-        { leadCode: { contains: search, mode: "insensitive" } },
-        { city: { contains: search, mode: "insensitive" } },
+        { fullName: { contains: search } },
+        { email: { contains: search } },
+        { phoneNumber: { contains: search } },
+        { leadCode: { contains: search } },
+        { city: { contains: search } },
       ];
     }
 
