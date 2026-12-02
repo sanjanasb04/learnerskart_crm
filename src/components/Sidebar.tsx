@@ -163,10 +163,10 @@ export function Sidebar({ user }: { user?: any }) {
           {!collapsed && (
             <div className="flex-1 min-w-0">
               <div className="text-xs font-semibold text-white truncate">
-                {user?.name || "Admin User"}
+                {user?.name || "Loading..."}
               </div>
               <div className="text-[10px] text-blue-400 truncate uppercase font-medium">
-                {user?.role?.replace("_", " ") || "SUPER ADMIN"}
+                {user?.role?.replace("_", " ") || "CRM USER"}
               </div>
             </div>
           )}

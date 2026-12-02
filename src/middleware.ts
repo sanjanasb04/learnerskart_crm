@@ -20,7 +20,11 @@ export async function middleware(req: NextRequest) {
 
   // Allow public paths & static assets
   if (PUBLIC_PATHS.some((path) => pathname.startsWith(path))) {
-    return NextResponse.next();
+    const res = NextResponse.next();
+    if (pathname.startsWith("/login")) {
+      res.headers.set("Cache-Control", "no-store, no-cache, must-revalidate");
+    }
+    return res;
   }
 
   const token = req.cookies.get("lk_crm_session")?.value;
@@ -28,16 +32,24 @@ export async function middleware(req: NextRequest) {
   if (!token) {
     const loginUrl = new URL("/login", req.url);
     loginUrl.searchParams.set("from", pathname);
-    return NextResponse.redirect(loginUrl);
+    const res = NextResponse.redirect(loginUrl);
+    res.headers.set("Cache-Control", "private, no-store, no-cache, must-revalidate");
+    res.headers.set("Vary", "Cookie");
+    return res;
   }
 
   try {
     await jwtVerify(token, JWT_SECRET);
-    return NextResponse.next();
+    const res = NextResponse.next();
+    res.headers.set("Cache-Control", "private, no-store, no-cache, must-revalidate");
+    res.headers.set("Vary", "Cookie");
+    return res;
   } catch {
     const loginUrl = new URL("/login", req.url);
     const response = NextResponse.redirect(loginUrl);
     response.cookies.delete("lk_crm_session");
+    response.headers.set("Cache-Control", "private, no-store, no-cache, must-revalidate");
+    response.headers.set("Vary", "Cookie");
     return response;
   }
 }

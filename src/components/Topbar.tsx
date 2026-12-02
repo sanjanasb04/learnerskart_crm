@@ -186,10 +186,10 @@ export function Topbar({ user }: { user?: any }) {
             </div>
             <div className="hidden md:flex flex-col text-left">
               <span className="text-xs font-semibold text-slate-800 leading-tight">
-                {user?.name || "Admin"}
+                {user?.name || "Loading..."}
               </span>
               <span className="text-[10px] text-slate-500 font-medium">
-                {user?.role?.replace("_", " ") || "SUPER ADMIN"}
+                {user?.role?.replace("_", " ") || "CRM USER"}
               </span>
             </div>
             <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
@@ -202,13 +202,13 @@ export function Topbar({ user }: { user?: any }) {
             >
               <div className="px-4 py-2 border-b border-slate-100">
                 <p className="text-xs font-semibold text-slate-800">
-                  {user?.name || "Administrator"}
+                  {user?.name || "CRM User"}
                 </p>
                 <p className="text-[11px] text-slate-500 truncate">
-                  {user?.email || "admin@learnerskart.com"}
+                  {user?.email || ""}
                 </p>
                 <span className="inline-block mt-1 px-2 py-0.5 text-[10px] font-semibold bg-blue-50 text-blue-700 rounded border border-blue-200">
-                  {user?.role?.replace("_", " ") || "SUPER ADMIN"}
+                  {user?.role?.replace("_", " ") || "CRM USER"}
                 </span>
               </div>
               <Link
