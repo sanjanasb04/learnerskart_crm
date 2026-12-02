@@ -27,6 +27,12 @@ const ROLE_ACCESS_INFO = [
     badge: "Leads, Calls & Pipeline",
     color: "bg-emerald-600 text-white",
   },
+  {
+    role: "MARKETING",
+    title: "Marketing",
+    badge: "Campaigns, UTM & Visitors",
+    color: "bg-amber-600 text-white",
+  },
 ];
 
 export default function LoginPage() {

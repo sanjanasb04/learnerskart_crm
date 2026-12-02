@@ -61,9 +61,9 @@ async function main() {
       },
     });
 
-    // 2. Sales Rep 1
+    // 2. Sales Rep A
     const rep = await prisma.user.upsert({
-      where: { email: "rep@learnerskart.com" },
+      where: { email: "arep@learnerskart.com" },
       update: {
         name: "Sales Representative",
         role: "SALES_REPRESENTATIVE",
@@ -73,7 +73,7 @@ async function main() {
       },
       create: {
         name: "Sales Representative",
-        email: "rep@learnerskart.com",
+        email: "arep@learnerskart.com",
         role: "SALES_REPRESENTATIVE",
         passwordHash: repPass,
         phone: "+91 98445 91589",
@@ -83,29 +83,29 @@ async function main() {
 
     await prisma.employeeProfile.upsert({
       where: { userId: rep.id },
-      update: { department: "Sales", designation: "Sales Executive" },
+      update: { department: "Sales", designation: "Sales Rep A" },
       create: {
         userId: rep.id,
         employeeCode: "LK-REP-001",
         department: "Sales",
-        designation: "Sales Executive",
+        designation: "Sales Rep A",
       },
     });
 
-    // 3. Sales Rep 2
+    // 3. Sales Rep B
     const rep2Pass = await bcrypt.hash("Rep2@123", 10);
     const rep2 = await prisma.user.upsert({
-      where: { email: "rep2@learnerskart.com" },
+      where: { email: "brep@learnerskart.com" },
       update: {
-        name: "Sales Representative 2",
+        name: "Sales Representative",
         role: "SALES_REPRESENTATIVE",
         passwordHash: rep2Pass,
         phone: "+91 98445 91589",
         isActive: true,
       },
       create: {
-        name: "Sales Representative 2",
-        email: "rep2@learnerskart.com",
+        name: "Sales Representative",
+        email: "brep@learnerskart.com",
         role: "SALES_REPRESENTATIVE",
         passwordHash: rep2Pass,
         phone: "+91 98445 91589",
@@ -115,12 +115,44 @@ async function main() {
 
     await prisma.employeeProfile.upsert({
       where: { userId: rep2.id },
-      update: { department: "Sales", designation: "Sales Executive" },
+      update: { department: "Sales", designation: "Sales Rep B" },
       create: {
         userId: rep2.id,
         employeeCode: "LK-REP-002",
         department: "Sales",
-        designation: "Sales Executive",
+        designation: "Sales Rep B",
+      },
+    });
+
+    // 4. Marketing
+    const mktPass = await bcrypt.hash("Marketing@123", 10);
+    const mkt = await prisma.user.upsert({
+      where: { email: "marketing@learnerskart.com" },
+      update: {
+        name: "Marketing",
+        role: "MARKETING",
+        passwordHash: mktPass,
+        phone: "+91 98445 91589",
+        isActive: true,
+      },
+      create: {
+        name: "Marketing",
+        email: "marketing@learnerskart.com",
+        role: "MARKETING",
+        passwordHash: mktPass,
+        phone: "+91 98445 91589",
+        isActive: true,
+      },
+    });
+
+    await prisma.employeeProfile.upsert({
+      where: { userId: mkt.id },
+      update: { department: "Marketing", designation: "Marketing Executive" },
+      create: {
+        userId: mkt.id,
+        employeeCode: "LK-MKT-001",
+        department: "Marketing",
+        designation: "Marketing Executive",
       },
     });
 

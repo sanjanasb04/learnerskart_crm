@@ -291,6 +291,7 @@ export default function EmployeesPage() {
                       className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 font-semibold"
                     >
                       <option value="SALES_REPRESENTATIVE">Sales Representative</option>
+                      <option value="MARKETING">Marketing</option>
                       <option value="SALES_MANAGER">Sales Manager</option>
                       <option value="COUNSELLOR">Counsellor</option>
                       <option value="TRAINER">Trainer</option>
