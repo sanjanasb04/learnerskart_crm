@@ -42,12 +42,14 @@ export async function POST(req: NextRequest) {
       consentPurpose = "DPDP Act 2023 consent: Contact regarding course enquiry & counselling",
     } = body;
 
-    const contactName = fullName || name;
-    const contactPhone = phoneNumber || phone;
+    const cleanEmail = typeof email === "string" ? email.toLowerCase().trim() : "";
+    const contactName = (fullName || name || (cleanEmail ? cleanEmail.split("@")[0] : "")).trim();
+    const rawPhone = (phoneNumber || phone || "").toString().trim();
+    const contactPhone = rawPhone || "Not provided";
 
-    if (!contactName || !email || !contactPhone) {
+    if (!contactName || !cleanEmail) {
       return NextResponse.json(
-        { error: "Name, email, and phone number are required." },
+        { error: "Name and email are required." },
         { status: 400, headers: corsHeaders }
       );
     }
@@ -66,33 +68,55 @@ export async function POST(req: NextRequest) {
       if (course) resolvedCourseId = course.id;
     }
 
-    // Check for duplicate lead by email or phone
+    // Deduplicate strictly by email so distinct users/emails sharing a phone number create separate leads
     const existingLead = await prisma.lead.findFirst({
       where: {
-        OR: [{ email: email.toLowerCase().trim() }, { phoneNumber: contactPhone.trim() }],
+        email: cleanEmail,
       },
       include: { assignedSalesRep: true, course: true },
     });
 
     if (existingLead) {
+      const activityDetail = [
+        courseName ? `Course/Topic: ${courseName}` : null,
+        landingPageUrl ? `Page: ${landingPageUrl}` : null,
+        message || notes ? `Notes: ${message || notes}` : null,
+      ]
+        .filter(Boolean)
+        .join(" | ");
+
       // Record repeat website activity
       await prisma.leadActivity.create({
         data: {
           leadId: existingLead.id,
           activityType: ActivityType.NOTE_ADDED,
-          description: `Repeat Website Enquiry: Learner submitted another enquiry from ${landingPageUrl || "website"}. Notes: ${
-            message || notes || "No additional message"
-          }`,
+          description: `Website Activity: ${activityDetail || "Repeat website interaction"}`,
         },
       });
 
-      // Update next follow-up if not set
+      const updateData: any = {};
       if (!existingLead.nextFollowUpDate) {
         const nextDate = new Date();
         nextDate.setHours(nextDate.getHours() + 2);
+        updateData.nextFollowUpDate = nextDate;
+      }
+      if (
+        rawPhone &&
+        (!existingLead.phoneNumber || existingLead.phoneNumber === "Not provided")
+      ) {
+        updateData.phoneNumber = rawPhone;
+        if (!existingLead.whatsappNumber || existingLead.whatsappNumber === "Not provided") {
+          updateData.whatsappNumber = whatsappNumber?.trim() || rawPhone;
+        }
+      }
+      if (!existingLead.interestedCourseId && resolvedCourseId) {
+        updateData.interestedCourseId = resolvedCourseId;
+      }
+
+      if (Object.keys(updateData).length > 0) {
         await prisma.lead.update({
           where: { id: existingLead.id },
-          data: { nextFollowUpDate: nextDate },
+          data: updateData,
         });
       }
 
@@ -100,7 +124,7 @@ export async function POST(req: NextRequest) {
         {
           success: true,
           isDuplicate: true,
-          message: "Enquiry captured. Existing lead record updated with repeat inquiry.",
+          message: "Enquiry captured. Existing lead record updated with website activity.",
           leadId: existingLead.id,
           leadCode: existingLead.leadCode,
           assignedTo: existingLead.assignedSalesRep?.name || "Unassigned",
@@ -127,17 +151,17 @@ export async function POST(req: NextRequest) {
       assignedSalesRep = await prisma.user.findFirst({ where: { isActive: true } });
     }
 
-    // Generate Lead Code: LK-LD-YYYY-XXXX
+    // Generate unique Lead Code: LK-LD-YYYY-XXXX (safe even after deletions)
     const currentYear = new Date().getFullYear();
-    const countThisYear = await prisma.lead.count({
-      where: {
-        createdAt: {
-          gte: new Date(`${currentYear}-01-01T00:00:00Z`),
-        },
-      },
+    const prefix = `LK-LD-${currentYear}-`;
+    const latestLead = await prisma.lead.findFirst({
+      where: { leadCode: { startsWith: prefix } },
+      orderBy: { leadCode: "desc" },
+      select: { leadCode: true },
     });
-    const seq = String(countThisYear + 1).padStart(4, "0");
-    const leadCode = `LK-LD-${currentYear}-${seq}`;
+    const lastNum = latestLead ? parseInt(latestLead.leadCode.slice(prefix.length), 10) || 0 : 0;
+    const seq = String(lastNum + 1).padStart(4, "0");
+    const leadCode = `${prefix}${seq}`;
 
     // Set first follow-up due in 2 hours
     const followUpDue = new Date();
@@ -149,10 +173,10 @@ export async function POST(req: NextRequest) {
     const newLead = await prisma.lead.create({
       data: {
         leadCode,
-        fullName: contactName.trim(),
-        email: email.toLowerCase().trim(),
-        phoneNumber: contactPhone.trim(),
-        whatsappNumber: whatsappNumber?.trim() || contactPhone.trim(),
+        fullName: contactName,
+        email: cleanEmail,
+        phoneNumber: contactPhone,
+        whatsappNumber: whatsappNumber?.trim() || (rawPhone || null),
         city: city?.trim() || null,
         state: state?.trim() || "Karnataka",
         country: country?.trim() || "India",
@@ -162,7 +186,7 @@ export async function POST(req: NextRequest) {
         assignedSalesRepId: assignedSalesRep?.id || null,
         leadStatus: LeadStatus.NEW,
         priority: Priority.HIGH,
-        notes: message || notes || "Website enquiry submission",
+        notes: message || notes || (courseName ? `Website interest: ${courseName}` : "Website enquiry submission"),
         nextFollowUpDate: followUpDue,
         utmSource: utmSource || null,
         utmMedium: utmMedium || null,
