@@ -13,6 +13,10 @@ export async function GET(req: NextRequest) {
     const where: any = {};
     if (user.role === "SALES_REPRESENTATIVE") {
       where.assignedToId = user.id;
+      where.OR = [
+        { leadId: null },
+        { lead: { leadStatus: { notIn: ["LOST", "NOT_INTERESTED"] } } },
+      ];
     }
 
     const allFollowUps = await prisma.followUp.findMany({

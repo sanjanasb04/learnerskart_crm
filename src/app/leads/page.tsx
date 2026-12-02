@@ -25,6 +25,8 @@ import {
   UserCheck,
   FileSpreadsheet,
   Link2,
+  Trash2,
+  Megaphone,
 } from "lucide-react";
 
 const STATUS_COLORS: Record<string, string> = {
@@ -49,15 +51,18 @@ export default function LeadsPage() {
   const [leads, setLeads] = useState<any[]>([]);
   const [courses, setCourses] = useState<any[]>([]);
   const [reps, setReps] = useState<any[]>([]);
+  const [currentUser, setCurrentUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [sourceFilter, setSourceFilter] = useState("");
   const [courseFilter, setCourseFilter] = useState("");
+  const [repFilter, setRepFilter] = useState("");
 
   // Modals & Panels
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
+  const [isResourceOpen, setIsResourceOpen] = useState(false);
   const [selectedLead, setSelectedLead] = useState<any | null>(null);
   const [isConvertOpen, setIsConvertOpen] = useState(false);
   const [isCallOpen, setIsCallOpen] = useState(false);
@@ -72,11 +77,23 @@ export default function LeadsPage() {
     city: "Bengaluru",
     state: "Karnataka",
     interestedCourseId: "",
+    assignedSalesRepId: "",
     leadSource: "WEBSITE",
     priority: "MEDIUM",
     expectedRevenue: "16999",
     notes: "",
     consentObtained: true,
+  });
+
+  const [resourceData, setResourceData] = useState({
+    leadSource: "WEBSITE",
+    campaign: "",
+    utmSource: "",
+    utmMedium: "",
+    utmCampaign: "",
+    landingPageUrl: "",
+    interestedCourseId: "",
+    notes: "",
   });
 
   const [convertData, setConvertData] = useState({
@@ -112,6 +129,13 @@ export default function LeadsPage() {
     errors: string[];
   } | null>(null);
 
+  const isAdminUser =
+    currentUser?.role === "SUPER_ADMIN" ||
+    currentUser?.role === "ADMIN" ||
+    currentUser?.role === "SALES_MANAGER";
+  const isMarketingUser = currentUser?.role === "MARKETING";
+  const isSalesRepUser = currentUser?.role === "SALES_REPRESENTATIVE";
+
   const fetchLeads = async () => {
     try {
       setLoading(true);
@@ -120,6 +144,7 @@ export default function LeadsPage() {
       if (statusFilter) params.set("status", statusFilter);
       if (sourceFilter) params.set("source", sourceFilter);
       if (courseFilter) params.set("courseId", courseFilter);
+      if (repFilter) params.set("assignedRepId", repFilter);
 
       const res = await fetch(`/api/leads?${params.toString()}`);
       const data = await res.json();
@@ -135,16 +160,38 @@ export default function LeadsPage() {
 
   const fetchMetadata = async () => {
     try {
-      const res = await fetch("/api/auth/me");
-      // Load courses from database via quick endpoint or default list
-      const courseRes = await fetch("/api/deals"); // gets courses via deals or courses
-      // We will fetch courses from a small courses helper
+      const meRes = await fetch("/api/auth/me");
+      const meData = await meRes.json().catch(() => null);
+      const userObj = meData?.user || null;
+      setCurrentUser(userObj);
+
+      const courseRes = await fetch("/api/courses");
+      if (courseRes.ok) {
+        const cData = await courseRes.json();
+        setCourses(cData.courses || []);
+      }
+
+      if (
+        userObj?.role === "SUPER_ADMIN" ||
+        userObj?.role === "ADMIN" ||
+        userObj?.role === "SALES_MANAGER"
+      ) {
+        const empRes = await fetch("/api/employees");
+        if (empRes.ok) {
+          const eData = await empRes.json();
+          setReps((eData.employees || []).filter((e: any) => e.role === "SALES_REPRESENTATIVE"));
+        }
+      }
     } catch {}
   };
 
   useEffect(() => {
+    fetchMetadata();
+  }, []);
+
+  useEffect(() => {
     fetchLeads();
-  }, [search, statusFilter, sourceFilter, courseFilter]);
+  }, [search, statusFilter, sourceFilter, courseFilter, repFilter]);
 
   const handleCreateLead = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -168,6 +215,7 @@ export default function LeadsPage() {
         city: "Bengaluru",
         state: "Karnataka",
         interestedCourseId: "",
+        assignedSalesRepId: "",
         leadSource: "WEBSITE",
         priority: "MEDIUM",
         expectedRevenue: "16999",
@@ -248,6 +296,108 @@ export default function LeadsPage() {
       }
     } catch (err) {
       console.error(err);
+    }
+  };
+
+  const handleReassignLead = async (leadId: string, assignedSalesRepId: string) => {
+    try {
+      const res = await fetch(`/api/leads/${leadId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ assignedSalesRepId }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to assign lead");
+
+      if (selectedLead?.id === leadId) {
+        const refreshed = await fetch(`/api/leads/${leadId}`).then((r) => r.json());
+        setSelectedLead(refreshed.lead);
+      }
+      setActionSuccess("Lead assigned to Sales Representative!");
+      setTimeout(() => setActionSuccess(null), 3500);
+      fetchLeads();
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
+  const handleUpdateLeadStatus = async (leadId: string, leadStatus: string) => {
+    try {
+      const res = await fetch(`/api/leads/${leadId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ leadStatus }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to update status");
+
+      if (isSalesRepUser && (leadStatus === "LOST" || leadStatus === "NOT_INTERESTED")) {
+        setSelectedLead(null);
+      } else if (selectedLead?.id === leadId) {
+        const refreshed = await fetch(`/api/leads/${leadId}`).then((r) => r.json());
+        setSelectedLead(refreshed.lead);
+      }
+      setActionSuccess(`Status updated to ${leadStatus.replace("_", " ")}.`);
+      setTimeout(() => setActionSuccess(null), 3500);
+      fetchLeads();
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
+  const handleDeleteLead = async (leadId: string, name: string) => {
+    if (!confirm(`Delete lead "${name}"? This cannot be undone.`)) return;
+    try {
+      const res = await fetch(`/api/leads/${leadId}`, { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to delete lead");
+
+      if (selectedLead?.id === leadId) setSelectedLead(null);
+      setActionSuccess(`Lead "${name}" deleted.`);
+      setTimeout(() => setActionSuccess(null), 3500);
+      fetchLeads();
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
+  const openResourceEditor = (lead: any) => {
+    setLeadToActOn(lead);
+    setResourceData({
+      leadSource: lead.leadSource || "WEBSITE",
+      campaign: lead.campaign || "",
+      utmSource: lead.utmSource || "",
+      utmMedium: lead.utmMedium || "",
+      utmCampaign: lead.utmCampaign || "",
+      landingPageUrl: lead.landingPageUrl || "",
+      interestedCourseId: lead.interestedCourseId || "",
+      notes: lead.notes || "",
+    });
+    setIsResourceOpen(true);
+  };
+
+  const handleUpdateResources = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!leadToActOn) return;
+    try {
+      const res = await fetch(`/api/leads/${leadToActOn.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(resourceData),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to update lead resources");
+
+      setIsResourceOpen(false);
+      if (selectedLead?.id === leadToActOn.id) {
+        const refreshed = await fetch(`/api/leads/${leadToActOn.id}`).then((r) => r.json());
+        setSelectedLead(refreshed.lead);
+      }
+      setActionSuccess(`Updated resources & attribution for ${leadToActOn.fullName}.`);
+      setTimeout(() => setActionSuccess(null), 4000);
+      fetchLeads();
+    } catch (err: any) {
+      alert(err.message);
     }
   };
 
@@ -376,7 +526,7 @@ export default function LeadsPage() {
         </div>
 
         {/* Filter & Search Bar */}
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
@@ -393,14 +543,14 @@ export default function LeadsPage() {
             onChange={(e) => setStatusFilter(e.target.value)}
             className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 text-slate-800 font-medium"
           >
-            <option value="">All Lead Statuses</option>
+            <option value="">All Active Statuses</option>
             <option value="NEW">New</option>
             <option value="CONTACTED">Contacted</option>
             <option value="INTERESTED">Interested</option>
             <option value="COUNSELLING_SCHEDULED">Counselling Scheduled</option>
             <option value="FOLLOW_UP">Follow-up Required</option>
-            <option value="NOT_INTERESTED">Not Interested</option>
-            <option value="LOST">Lost</option>
+            {!isSalesRepUser && <option value="NOT_INTERESTED">Not Interested (Dead)</option>}
+            {!isSalesRepUser && <option value="LOST">Lost (Dead)</option>}
             <option value="CONVERTED">Converted</option>
           </select>
 
@@ -412,22 +562,41 @@ export default function LeadsPage() {
             <option value="">All Lead Sources</option>
             <option value="WEBSITE">Website</option>
             <option value="GOOGLE_ADS">Google Ads</option>
+            <option value="FACEBOOK_ADS">Facebook Ads</option>
+            <option value="INSTAGRAM">Instagram</option>
             <option value="LINKEDIN">LinkedIn</option>
             <option value="WHATSAPP">WhatsApp</option>
             <option value="REFERRAL">Referral</option>
             <option value="PHONE_CALL">Phone Call</option>
+            <option value="ORGANIC_SEARCH">Organic Search</option>
           </select>
+
+          {isAdminUser && (
+            <select
+              value={repFilter}
+              onChange={(e) => setRepFilter(e.target.value)}
+              className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 text-slate-800 font-medium"
+            >
+              <option value="">All Sales Reps</option>
+              {reps.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.designation || r.name} ({r.email})
+                </option>
+              ))}
+            </select>
+          )}
 
           <div className="flex items-center justify-between text-xs text-slate-500 px-2">
             <span>
               Showing <strong className="text-slate-800">{leads.length}</strong> leads
             </span>
-            {(search || statusFilter || sourceFilter) && (
+            {(search || statusFilter || sourceFilter || repFilter) && (
               <button
                 onClick={() => {
                   setSearch("");
                   setStatusFilter("");
                   setSourceFilter("");
+                  setRepFilter("");
                 }}
                 className="text-blue-600 hover:underline font-semibold"
               >
@@ -458,7 +627,7 @@ export default function LeadsPage() {
                   <tr>
                     <td colSpan={8} className="py-12 text-center text-slate-400">
                       <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-                      Loading leads from PostgreSQL...
+                      Loading leads...
                     </td>
                   </tr>
                 ) : leads.length === 0 ? (
@@ -553,25 +722,38 @@ export default function LeadsPage() {
 
                       <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => {
-                              setLeadToActOn(l);
-                              setCallData({
-                                durationSeconds: "180",
-                                outcome: "INTERESTED",
-                                discussionNotes: "",
-                                nextAction: "Follow up",
-                                nextFollowUpDate: "",
-                              });
-                              setIsCallOpen(true);
-                            }}
-                            className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors"
-                            title="Log Call"
-                          >
-                            <PhoneCall className="w-4 h-4" />
-                          </button>
+                          {(isMarketingUser || isAdminUser) && (
+                            <button
+                              onClick={() => openResourceEditor(l)}
+                              className="px-2 py-1 text-[11px] font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 rounded border border-amber-200 transition-colors flex items-center gap-1"
+                              title="Update Lead Resources (Source, Campaign, UTM)"
+                            >
+                              <Megaphone className="w-3 h-3" />
+                              <span>Resources</span>
+                            </button>
+                          )}
 
-                          {l.leadStatus !== "CONVERTED" && (
+                          {!isMarketingUser && (
+                            <button
+                              onClick={() => {
+                                setLeadToActOn(l);
+                                setCallData({
+                                  durationSeconds: "180",
+                                  outcome: "INTERESTED",
+                                  discussionNotes: "",
+                                  nextAction: "Follow up",
+                                  nextFollowUpDate: "",
+                                });
+                                setIsCallOpen(true);
+                              }}
+                              className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors"
+                              title="Log Call"
+                            >
+                              <PhoneCall className="w-4 h-4" />
+                            </button>
+                          )}
+
+                          {!isMarketingUser && l.leadStatus !== "CONVERTED" && (
                             <button
                               onClick={() => {
                                 setLeadToActOn(l);
@@ -590,6 +772,16 @@ export default function LeadsPage() {
                             >
                               <GitBranch className="w-3 h-3" />
                               <span>Convert</span>
+                            </button>
+                          )}
+
+                          {isAdminUser && (
+                            <button
+                              onClick={() => handleDeleteLead(l.id, l.fullName)}
+                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                              title="Delete Lead"
+                            >
+                              <Trash2 className="w-4 h-4" />
                             </button>
                           )}
                         </div>
@@ -744,6 +936,44 @@ export default function LeadsPage() {
                       className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                     />
                   </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Interested Course
+                    </label>
+                    <select
+                      value={formData.interestedCourseId}
+                      onChange={(e) => setFormData({ ...formData, interestedCourseId: e.target.value })}
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                    >
+                      <option value="">General Enquiry</option>
+                      {courses.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {isAdminUser && (
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Assign to Sales Representative
+                      </label>
+                      <select
+                        value={formData.assignedSalesRepId}
+                        onChange={(e) => setFormData({ ...formData, assignedSalesRepId: e.target.value })}
+                        className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 font-medium"
+                      >
+                        <option value="">Auto Round-Robin Assignment</option>
+                        {reps.map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.designation || r.name} ({r.email})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                 </div>
 
                 <div>
@@ -786,6 +1016,149 @@ export default function LeadsPage() {
                     className="px-5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm shadow-blue-500/25 transition-all"
                   >
                     Save & Assign Lead
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Modal: Update Lead Resources (Marketing / Admin) */}
+        {isResourceOpen && leadToActOn && (
+          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95">
+              <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-amber-50">
+                <div className="flex items-center gap-2.5">
+                  <Megaphone className="w-5 h-5 text-amber-600" />
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900">
+                      Update Lead Resources & Attribution
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      {leadToActOn.leadCode} • {leadToActOn.fullName}
+                    </p>
+                  </div>
+                </div>
+                <button onClick={() => setIsResourceOpen(false)} className="text-slate-400 hover:text-slate-700">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <form onSubmit={handleUpdateResources} className="p-6 space-y-4 text-xs">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Lead Source</label>
+                    <select
+                      value={resourceData.leadSource}
+                      onChange={(e) => setResourceData({ ...resourceData, leadSource: e.target.value })}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
+                    >
+                      <option value="WEBSITE">Website</option>
+                      <option value="GOOGLE_ADS">Google Ads</option>
+                      <option value="FACEBOOK_ADS">Facebook Ads</option>
+                      <option value="INSTAGRAM">Instagram</option>
+                      <option value="LINKEDIN">LinkedIn</option>
+                      <option value="WHATSAPP">WhatsApp</option>
+                      <option value="REFERRAL">Referral</option>
+                      <option value="ORGANIC_SEARCH">Organic Search</option>
+                      <option value="OTHER">Other</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Course Resource</label>
+                    <select
+                      value={resourceData.interestedCourseId}
+                      onChange={(e) => setResourceData({ ...resourceData, interestedCourseId: e.target.value })}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
+                    >
+                      <option value="">General Enquiry</option>
+                      {courses.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Campaign</label>
+                    <input
+                      type="text"
+                      value={resourceData.campaign}
+                      onChange={(e) => setResourceData({ ...resourceData, campaign: e.target.value })}
+                      placeholder="e.g. pmp_dec_2026"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">UTM Source</label>
+                    <input
+                      type="text"
+                      value={resourceData.utmSource}
+                      onChange={(e) => setResourceData({ ...resourceData, utmSource: e.target.value })}
+                      placeholder="e.g. google"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">UTM Medium</label>
+                    <input
+                      type="text"
+                      value={resourceData.utmMedium}
+                      onChange={(e) => setResourceData({ ...resourceData, utmMedium: e.target.value })}
+                      placeholder="e.g. cpc"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">UTM Campaign</label>
+                    <input
+                      type="text"
+                      value={resourceData.utmCampaign}
+                      onChange={(e) => setResourceData({ ...resourceData, utmCampaign: e.target.value })}
+                      placeholder="e.g. winter_batch"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Landing Page URL</label>
+                  <input
+                    type="text"
+                    value={resourceData.landingPageUrl}
+                    onChange={(e) => setResourceData({ ...resourceData, landingPageUrl: e.target.value })}
+                    placeholder="https://www.learnerskart.com/..."
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Resource Notes</label>
+                  <textarea
+                    rows={2}
+                    value={resourceData.notes}
+                    onChange={(e) => setResourceData({ ...resourceData, notes: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                  />
+                </div>
+
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setIsResourceOpen(false)}
+                    className="px-4 py-2 font-semibold text-slate-600 hover:bg-slate-100 rounded-lg"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2 font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-lg shadow-sm"
+                  >
+                    Save Resource Update
                   </button>
                 </div>
               </form>
@@ -1247,7 +1620,24 @@ export default function LeadsPage() {
                 <div className="grid grid-cols-2 gap-3 p-4 bg-slate-50 rounded-xl border border-slate-200 text-xs">
                   <div>
                     <span className="text-slate-500">Status:</span>
-                    <p className="font-bold text-slate-800 mt-0.5">{selectedLead.leadStatus}</p>
+                    {!isMarketingUser ? (
+                      <select
+                        value={selectedLead.leadStatus}
+                        onChange={(e) => handleUpdateLeadStatus(selectedLead.id, e.target.value)}
+                        className="mt-1 w-full px-2.5 py-1.5 text-xs font-bold bg-white border border-slate-300 rounded-lg text-slate-800"
+                      >
+                        <option value="NEW">NEW</option>
+                        <option value="CONTACTED">CONTACTED</option>
+                        <option value="INTERESTED">INTERESTED</option>
+                        <option value="COUNSELLING_SCHEDULED">COUNSELLING SCHEDULED</option>
+                        <option value="FOLLOW_UP">FOLLOW UP</option>
+                        <option value="NOT_INTERESTED">NOT INTERESTED (Dead)</option>
+                        <option value="LOST">LOST (Dead)</option>
+                        <option value="CONVERTED">CONVERTED</option>
+                      </select>
+                    ) : (
+                      <p className="font-bold text-slate-800 mt-0.5">{selectedLead.leadStatus}</p>
+                    )}
                   </div>
                   <div>
                     <span className="text-slate-500">Course Interested:</span>
@@ -1255,11 +1645,31 @@ export default function LeadsPage() {
                   </div>
                   <div>
                     <span className="text-slate-500">Assigned Representative:</span>
-                    <p className="font-bold text-slate-800 mt-0.5">{selectedLead.assignedSalesRep?.name || "Unassigned"}</p>
+                    {isAdminUser ? (
+                      <select
+                        value={selectedLead.assignedSalesRepId || ""}
+                        onChange={(e) => handleReassignLead(selectedLead.id, e.target.value)}
+                        className="mt-1 w-full px-2.5 py-1.5 text-xs font-semibold bg-white border border-slate-300 rounded-lg text-slate-800"
+                      >
+                        <option value="">Unassigned</option>
+                        {reps.map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.designation || r.name} ({r.email})
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <p className="font-bold text-slate-800 mt-0.5">
+                        {selectedLead.assignedSalesRep?.name || "Unassigned"}
+                        {selectedLead.assignedSalesRep?.email ? ` (${selectedLead.assignedSalesRep.email})` : ""}
+                      </p>
+                    )}
                   </div>
                   <div>
-                    <span className="text-slate-500">Expected Value:</span>
-                    <p className="font-bold text-blue-600 mt-0.5">{formatINR(selectedLead.expectedRevenue)}</p>
+                    <span className="text-slate-500">Source & Value:</span>
+                    <p className="font-bold text-blue-600 mt-0.5">
+                      {selectedLead.leadSource} • {formatINR(selectedLead.expectedRevenue)}
+                    </p>
                   </div>
                 </div>
 
@@ -1313,19 +1723,43 @@ export default function LeadsPage() {
               </div>
 
               {/* Bottom Quick Action Bar */}
-              <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
-                <button
-                  onClick={() => {
-                    setLeadToActOn(selectedLead);
-                    setIsCallOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg border border-emerald-200"
-                >
-                  <PhoneCall className="w-3.5 h-3.5" />
-                  <span>Log Call</span>
-                </button>
+              <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  {(isMarketingUser || isAdminUser) && (
+                    <button
+                      onClick={() => openResourceEditor(selectedLead)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 rounded-lg border border-amber-200"
+                    >
+                      <Megaphone className="w-3.5 h-3.5" />
+                      <span>Update Resources</span>
+                    </button>
+                  )}
 
-                {selectedLead.leadStatus !== "CONVERTED" && (
+                  {!isMarketingUser && (
+                    <button
+                      onClick={() => {
+                        setLeadToActOn(selectedLead);
+                        setIsCallOpen(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg border border-emerald-200"
+                    >
+                      <PhoneCall className="w-3.5 h-3.5" />
+                      <span>Log Call</span>
+                    </button>
+                  )}
+
+                  {isAdminUser && (
+                    <button
+                      onClick={() => handleDeleteLead(selectedLead.id, selectedLead.fullName)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg border border-rose-200"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete</span>
+                    </button>
+                  )}
+                </div>
+
+                {!isMarketingUser && selectedLead.leadStatus !== "CONVERTED" && (
                   <button
                     onClick={() => {
                       setLeadToActOn(selectedLead);

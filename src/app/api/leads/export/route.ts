@@ -9,7 +9,14 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const where: any = {};
+    if (user.role === "SALES_REPRESENTATIVE") {
+      where.assignedSalesRepId = user.id;
+      where.leadStatus = { notIn: ["LOST", "NOT_INTERESTED"] };
+    }
+
     const leads = await prisma.lead.findMany({
+      where,
       include: {
         course: { select: { name: true, courseCode: true } },
         assignedSalesRep: { select: { name: true, email: true } },

@@ -39,21 +39,86 @@ interface NavItem {
 const navItems: NavItem[] = [
   { title: "Dashboard", href: "/", icon: LayoutDashboard },
   { title: "Leads", href: "/leads", icon: Users2, badge: "Hot" },
-  { title: "Contacts", href: "/contacts", icon: Contact2 },
-  { title: "Sales Pipeline", href: "/deals", icon: GitBranch },
-  { title: "Calls", href: "/calls", icon: PhoneCall },
-  { title: "Follow-ups", href: "/follow-ups", icon: CalendarClock },
-  { title: "Employees", href: "/employees", icon: UserCheck },
+  {
+    title: "Contacts",
+    href: "/contacts",
+    icon: Contact2,
+    allowedRoles: ["SUPER_ADMIN", "ADMIN", "SALES_MANAGER", "SALES_REPRESENTATIVE"],
+  },
+  {
+    title: "Sales Pipeline",
+    href: "/deals",
+    icon: GitBranch,
+    allowedRoles: ["SUPER_ADMIN", "ADMIN", "SALES_MANAGER", "SALES_REPRESENTATIVE"],
+  },
+  {
+    title: "Calls",
+    href: "/calls",
+    icon: PhoneCall,
+    allowedRoles: ["SUPER_ADMIN", "ADMIN", "SALES_MANAGER", "SALES_REPRESENTATIVE"],
+  },
+  {
+    title: "Follow-ups",
+    href: "/follow-ups",
+    icon: CalendarClock,
+    allowedRoles: ["SUPER_ADMIN", "ADMIN", "SALES_MANAGER", "SALES_REPRESENTATIVE"],
+  },
+  {
+    title: "Employees",
+    href: "/employees",
+    icon: UserCheck,
+    allowedRoles: ["SUPER_ADMIN", "ADMIN"],
+  },
   { title: "Courses", href: "/courses", icon: BookOpen },
-  { title: "Batches", href: "/batches", icon: Layers },
-  { title: "Learners", href: "/learners", icon: GraduationCap },
-  { title: "Enrolments", href: "/enrolments", icon: ClipboardList },
-  { title: "Payments", href: "/payments", icon: CreditCard },
-  { title: "Certificates", href: "/certificates", icon: Award },
-  { title: "Marketing", href: "/marketing", icon: Megaphone },
-  { title: "Reports", href: "/reports", icon: BarChart3 },
+  {
+    title: "Batches",
+    href: "/batches",
+    icon: Layers,
+    allowedRoles: ["SUPER_ADMIN", "ADMIN", "SALES_MANAGER", "SALES_REPRESENTATIVE", "TRAINER"],
+  },
+  {
+    title: "Learners",
+    href: "/learners",
+    icon: GraduationCap,
+    allowedRoles: ["SUPER_ADMIN", "ADMIN", "SALES_MANAGER", "COUNSELLOR", "TRAINER"],
+  },
+  {
+    title: "Enrolments",
+    href: "/enrolments",
+    icon: ClipboardList,
+    allowedRoles: ["SUPER_ADMIN", "ADMIN", "SALES_MANAGER", "ACCOUNTS"],
+  },
+  {
+    title: "Payments",
+    href: "/payments",
+    icon: CreditCard,
+    allowedRoles: ["SUPER_ADMIN", "ADMIN", "ACCOUNTS"],
+  },
+  {
+    title: "Certificates",
+    href: "/certificates",
+    icon: Award,
+    allowedRoles: ["SUPER_ADMIN", "ADMIN", "TRAINER"],
+  },
+  {
+    title: "Marketing",
+    href: "/marketing",
+    icon: Megaphone,
+    allowedRoles: ["SUPER_ADMIN", "ADMIN", "MARKETING"],
+  },
+  {
+    title: "Reports",
+    href: "/reports",
+    icon: BarChart3,
+    allowedRoles: ["SUPER_ADMIN", "ADMIN", "SALES_MANAGER", "MARKETING"],
+  },
   { title: "Notifications", href: "/notifications", icon: Bell },
-  { title: "Settings", href: "/settings", icon: Settings },
+  {
+    title: "Settings",
+    href: "/settings",
+    icon: Settings,
+    allowedRoles: ["SUPER_ADMIN", "ADMIN"],
+  },
 ];
 
 export function Sidebar({ user }: { user?: any }) {
@@ -113,7 +178,13 @@ export function Sidebar({ user }: { user?: any }) {
             Main Navigation
           </div>
         )}
-        {navItems.map((item) => {
+        {navItems
+          .filter((item) => {
+            if (!item.allowedRoles || !user?.role) return true;
+            if (user.role === "SUPER_ADMIN" || user.role === "ADMIN") return true;
+            return item.allowedRoles.includes(user.role);
+          })
+          .map((item) => {
           const Icon = item.icon;
           const isActive =
             item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);

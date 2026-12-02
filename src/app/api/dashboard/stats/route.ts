@@ -39,12 +39,13 @@ export async function GET(req: NextRequest) {
       dateFilter = { gte: d };
     }
 
-    // Role-based scoping: Sales Rep sees only their assigned leads/deals/calls
+    // Role-based scoping: Sales Rep sees only their assigned active leads (no dead leads)
     const isRep = user.role === "SALES_REPRESENTATIVE";
     const effectiveEmployeeId = isRep ? user.id : employeeId;
 
     const leadWhere: any = {};
     if (effectiveEmployeeId) leadWhere.assignedSalesRepId = effectiveEmployeeId;
+    if (isRep) leadWhere.leadStatus = { notIn: [LeadStatus.LOST, LeadStatus.NOT_INTERESTED] };
     if (courseId) leadWhere.interestedCourseId = courseId;
     if (leadSource) leadWhere.leadSource = leadSource;
     if (dateFilter.gte) leadWhere.createdAt = dateFilter;

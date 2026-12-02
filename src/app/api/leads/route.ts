@@ -20,14 +20,22 @@ export async function GET(req: NextRequest) {
 
     const where: any = {};
 
-    // Role-based visibility: Sales reps see only their assigned leads unless manager/admin
+    // Role-based visibility:
+    // - Sales reps see ONLY their assigned active leads (no dead leads: LOST / NOT_INTERESTED)
+    // - Admin & Marketing see all leads (filtered by optional query params)
     if (user.role === "SALES_REPRESENTATIVE") {
       where.assignedSalesRepId = user.id;
-    } else if (assignedRepId) {
-      where.assignedSalesRepId = assignedRepId;
+      if (status === "LOST" || status === "NOT_INTERESTED") {
+        return NextResponse.json({ leads: [] });
+      }
+      where.leadStatus = status
+        ? (status as LeadStatus)
+        : { notIn: [LeadStatus.LOST, LeadStatus.NOT_INTERESTED] };
+    } else {
+      if (assignedRepId) where.assignedSalesRepId = assignedRepId;
+      if (status) where.leadStatus = status as LeadStatus;
     }
 
-    if (status) where.leadStatus = status as LeadStatus;
     if (source) where.leadSource = source as LeadSource;
     if (courseId) where.interestedCourseId = courseId;
     if (priority) where.priority = priority as Priority;
@@ -120,10 +128,36 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Generate unique Lead Code: LK-LD-YYYY-XXXX
-    const count = await prisma.lead.count();
+    // Determine assigned sales representative by role:
+    // - Sales Rep always gets assigned to self
+    // - Admin can explicitly pick a Sales Rep or fallback to round-robin
+    // - Marketing always routes to round-robin Sales Rep
+    let effectiveAssigneeId: string | null = null;
+    if (user.role === "SALES_REPRESENTATIVE") {
+      effectiveAssigneeId = user.id;
+    } else if (
+      (user.role === "SUPER_ADMIN" || user.role === "ADMIN" || user.role === "SALES_MANAGER") &&
+      assignedSalesRepId
+    ) {
+      effectiveAssigneeId = assignedSalesRepId;
+    } else {
+      const nextRep = await prisma.user.findFirst({
+        where: { role: "SALES_REPRESENTATIVE", isActive: true },
+        orderBy: { assignedLeads: { _count: "asc" } },
+      });
+      effectiveAssigneeId = nextRep?.id || user.id;
+    }
+
+    // Generate collision-safe Lead Code: LK-LD-YYYY-XXXX
     const year = new Date().getFullYear();
-    const leadCode = `LK-LD-${year}-${String(count + 1).padStart(4, "0")}`;
+    const prefix = `LK-LD-${year}-`;
+    const latestLead = await prisma.lead.findFirst({
+      where: { leadCode: { startsWith: prefix } },
+      orderBy: { leadCode: "desc" },
+      select: { leadCode: true },
+    });
+    const lastNum = latestLead ? parseInt(latestLead.leadCode.slice(prefix.length), 10) || 0 : 0;
+    const leadCode = `${prefix}${String(lastNum + 1).padStart(4, "0")}`;
 
     const lead = await prisma.lead.create({
       data: {
@@ -138,7 +172,7 @@ export async function POST(req: NextRequest) {
         interestedCourseId: interestedCourseId || null,
         leadSource: (leadSource as LeadSource) || LeadSource.WEBSITE,
         campaign: campaign || null,
-        assignedSalesRepId: assignedSalesRepId || user.id,
+        assignedSalesRepId: effectiveAssigneeId,
         createdById: user.id,
         priority: (priority as Priority) || Priority.MEDIUM,
         notes: notes || null,

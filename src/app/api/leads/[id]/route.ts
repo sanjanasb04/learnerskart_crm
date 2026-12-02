@@ -38,6 +38,18 @@ export async function GET(
       return NextResponse.json({ error: "Lead not found" }, { status: 404 });
     }
 
+    if (
+      user.role === "SALES_REPRESENTATIVE" &&
+      (lead.assignedSalesRepId !== user.id ||
+        lead.leadStatus === "LOST" ||
+        lead.leadStatus === "NOT_INTERESTED")
+    ) {
+      return NextResponse.json(
+        { error: "Access denied: You can only view active leads assigned to you." },
+        { status: 403 }
+      );
+    }
+
     return NextResponse.json({ lead });
   } catch (error: any) {
     return NextResponse.json(
@@ -63,30 +75,93 @@ export async function PATCH(
       return NextResponse.json({ error: "Lead not found" }, { status: 404 });
     }
 
+    const isAdminUser = user.role === "SUPER_ADMIN" || user.role === "ADMIN" || user.role === "SALES_MANAGER";
+    const isMarketingUser = user.role === "MARKETING";
+    const isSalesRepUser = user.role === "SALES_REPRESENTATIVE";
+
+    if (
+      isSalesRepUser &&
+      (currentLead.assignedSalesRepId !== user.id ||
+        currentLead.leadStatus === "LOST" ||
+        currentLead.leadStatus === "NOT_INTERESTED")
+    ) {
+      return NextResponse.json(
+        { error: "Access denied: You can only update active leads assigned to you." },
+        { status: 403 }
+      );
+    }
+
+    if (isSalesRepUser && body.assignedSalesRepId !== undefined && body.assignedSalesRepId !== currentLead.assignedSalesRepId) {
+      return NextResponse.json(
+        { error: "Only administrators can assign or reassign leads." },
+        { status: 403 }
+      );
+    }
+
+    if (isMarketingUser) {
+      const forbiddenForMarketing = ["assignedSalesRepId", "leadStatus", "expectedRevenue", "fullName", "email", "phoneNumber", "priority"];
+      if (forbiddenForMarketing.some((k) => body[k] !== undefined)) {
+        return NextResponse.json(
+          { error: "Marketing role can only update lead resources (source, campaign, UTM tags, landing page, course, and notes)." },
+          { status: 403 }
+        );
+      }
+    }
+
     const updateData: any = {};
     const activitiesToCreate: any[] = [];
 
-    if (body.fullName !== undefined) updateData.fullName = body.fullName;
-    if (body.email !== undefined) updateData.email = body.email.toLowerCase().trim();
-    if (body.phoneNumber !== undefined) updateData.phoneNumber = body.phoneNumber.trim();
-    if (body.whatsappNumber !== undefined) updateData.whatsappNumber = body.whatsappNumber;
-    if (body.city !== undefined) updateData.city = body.city;
-    if (body.state !== undefined) updateData.state = body.state;
-    if (body.interestedCourseId !== undefined) updateData.interestedCourseId = body.interestedCourseId;
-    if (body.priority !== undefined) updateData.priority = body.priority;
-    if (body.notes !== undefined) updateData.notes = body.notes;
-    if (body.expectedRevenue !== undefined) updateData.expectedRevenue = parseFloat(body.expectedRevenue);
+    if (isAdminUser || isSalesRepUser) {
+      if (body.fullName !== undefined) updateData.fullName = body.fullName;
+      if (body.email !== undefined) updateData.email = body.email.toLowerCase().trim();
+      if (body.phoneNumber !== undefined) updateData.phoneNumber = body.phoneNumber.trim();
+      if (body.whatsappNumber !== undefined) updateData.whatsappNumber = body.whatsappNumber;
+      if (body.city !== undefined) updateData.city = body.city;
+      if (body.state !== undefined) updateData.state = body.state;
+      if (body.priority !== undefined) updateData.priority = body.priority;
+      if (body.expectedRevenue !== undefined) updateData.expectedRevenue = parseFloat(body.expectedRevenue);
+    }
 
-    if (body.assignedSalesRepId !== undefined && body.assignedSalesRepId !== currentLead.assignedSalesRepId) {
-      updateData.assignedSalesRepId = body.assignedSalesRepId;
+    // Resource & course fields (editable by Admin, Marketing, and assigned Rep)
+    if (body.interestedCourseId !== undefined) updateData.interestedCourseId = body.interestedCourseId || null;
+    if (body.leadSource !== undefined) updateData.leadSource = body.leadSource;
+    if (body.campaign !== undefined) updateData.campaign = body.campaign;
+    if (body.utmSource !== undefined) updateData.utmSource = body.utmSource;
+    if (body.utmMedium !== undefined) updateData.utmMedium = body.utmMedium;
+    if (body.utmCampaign !== undefined) updateData.utmCampaign = body.utmCampaign;
+    if (body.utmTerm !== undefined) updateData.utmTerm = body.utmTerm;
+    if (body.utmContent !== undefined) updateData.utmContent = body.utmContent;
+    if (body.landingPageUrl !== undefined) updateData.landingPageUrl = body.landingPageUrl;
+    if (body.notes !== undefined) updateData.notes = body.notes;
+
+    if (isMarketingUser && Object.keys(updateData).length > 0 && !body.addNote) {
       activitiesToCreate.push({
         actorId: user.id,
-        activityType: "ASSIGNMENT_CHANGED",
-        description: `Lead reassigned by ${user.name}`,
+        activityType: "NOTE_ADDED",
+        description: `Lead marketing resources updated by ${user.name} (Source: ${body.leadSource || currentLead.leadSource}${body.campaign ? `, Campaign: ${body.campaign}` : ""})`,
       });
     }
 
-    if (body.leadStatus !== undefined && body.leadStatus !== currentLead.leadStatus) {
+    if (isAdminUser && body.assignedSalesRepId !== undefined && body.assignedSalesRepId !== currentLead.assignedSalesRepId) {
+      const targetRep = body.assignedSalesRepId
+        ? await prisma.user.findUnique({ where: { id: body.assignedSalesRepId }, select: { name: true, email: true } })
+        : null;
+      updateData.assignedSalesRepId = body.assignedSalesRepId || null;
+      activitiesToCreate.push({
+        actorId: user.id,
+        activityType: "ASSIGNMENT_CHANGED",
+        description: `Lead assigned to ${targetRep ? `${targetRep.name} (${targetRep.email})` : "Unassigned"} by ${user.name}`,
+      });
+
+      if (body.assignedSalesRepId) {
+        await prisma.followUp.updateMany({
+          where: { leadId: params.id, status: "PENDING" },
+          data: { assignedToId: body.assignedSalesRepId },
+        });
+      }
+    }
+
+    if ((isAdminUser || isSalesRepUser) && body.leadStatus !== undefined && body.leadStatus !== currentLead.leadStatus) {
       updateData.leadStatus = body.leadStatus;
       activitiesToCreate.push({
         actorId: user.id,

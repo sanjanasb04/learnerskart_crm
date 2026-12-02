@@ -13,6 +13,13 @@ export async function POST(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    if (user.role === "MARKETING") {
+      return NextResponse.json(
+        { error: "Marketing role cannot convert leads to deals." },
+        { status: 403 }
+      );
+    }
+
     const lead = await prisma.lead.findUnique({
       where: { id: params.id },
       include: { course: true },
@@ -20,6 +27,18 @@ export async function POST(
 
     if (!lead) {
       return NextResponse.json({ error: "Lead not found" }, { status: 404 });
+    }
+
+    if (
+      user.role === "SALES_REPRESENTATIVE" &&
+      (lead.assignedSalesRepId !== user.id ||
+        lead.leadStatus === LeadStatus.LOST ||
+        lead.leadStatus === LeadStatus.NOT_INTERESTED)
+    ) {
+      return NextResponse.json(
+        { error: "Access denied: You can only convert active leads assigned to you." },
+        { status: 403 }
+      );
     }
 
     if (lead.leadStatus === LeadStatus.CONVERTED) {

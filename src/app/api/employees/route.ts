@@ -9,6 +9,12 @@ export async function GET(req: NextRequest) {
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    if (user.role !== "SUPER_ADMIN" && user.role !== "ADMIN") {
+      return NextResponse.json(
+        { error: "Only administrators can manage staff and employees" },
+        { status: 403 }
+      );
+    }
 
     const employees = await prisma.user.findMany({
       where: { role: { not: "LEARNER" } },
@@ -102,8 +108,17 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const count = await prisma.employeeProfile.count();
-    const employeeCode = `LK-EMP-${String(count + 1).padStart(3, "0")}`;
+    const existingCodes = await prisma.employeeProfile.findMany({
+      select: { employeeCode: true },
+    });
+    const maxNum = existingCodes.reduce((max, item) => {
+      const m = item.employeeCode.match(/(\d+)$/);
+      const num = m ? parseInt(m[1], 10) : 0;
+      return num > max ? num : max;
+    }, 0);
+    const prefix =
+      role === "SALES_REPRESENTATIVE" ? "LK-REP" : role === "MARKETING" ? "LK-MKT" : "LK-EMP";
+    const employeeCode = `${prefix}-${String(maxNum + 1).padStart(3, "0")}`;
     const passwordHash = await hashPassword(password);
 
     const newEmp = await prisma.user.create({
