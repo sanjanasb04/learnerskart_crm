@@ -31,6 +31,14 @@ const DEMO_ACCOUNTS = [
     badge: "Leads & Pipeline",
     color: "bg-emerald-600 text-white",
   },
+  {
+    role: "SALES REP 2",
+    name: "Sales Representative 2",
+    email: "rep2@learnerskart.com",
+    pass: "Rep2@123",
+    badge: "Leads & Pipeline",
+    color: "bg-teal-600 text-white",
+  },
 ];
 
 export default function LoginPage() {

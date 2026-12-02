@@ -61,7 +61,7 @@ async function main() {
       },
     });
 
-    // 2. Sales Rep
+    // 2. Sales Rep 1
     const rep = await prisma.user.upsert({
       where: { email: "rep@learnerskart.com" },
       update: {
@@ -87,6 +87,38 @@ async function main() {
       create: {
         userId: rep.id,
         employeeCode: "LK-REP-001",
+        department: "Sales",
+        designation: "Sales Executive",
+      },
+    });
+
+    // 3. Sales Rep 2
+    const rep2Pass = await bcrypt.hash("Rep2@123", 10);
+    const rep2 = await prisma.user.upsert({
+      where: { email: "rep2@learnerskart.com" },
+      update: {
+        name: "Sales Representative 2",
+        role: "SALES_REPRESENTATIVE",
+        passwordHash: rep2Pass,
+        phone: "+91 98445 91589",
+        isActive: true,
+      },
+      create: {
+        name: "Sales Representative 2",
+        email: "rep2@learnerskart.com",
+        role: "SALES_REPRESENTATIVE",
+        passwordHash: rep2Pass,
+        phone: "+91 98445 91589",
+        isActive: true,
+      },
+    });
+
+    await prisma.employeeProfile.upsert({
+      where: { userId: rep2.id },
+      update: { department: "Sales", designation: "Sales Executive" },
+      create: {
+        userId: rep2.id,
+        employeeCode: "LK-REP-002",
         department: "Sales",
         designation: "Sales Executive",
       },
