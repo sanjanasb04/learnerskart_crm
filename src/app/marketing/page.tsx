@@ -28,7 +28,7 @@ export default function MarketingPage() {
   const [testName, setTestName] = useState("Corporate Learner");
   const [testEmail, setTestEmail] = useState("learner@enterprise.in");
   const [testPhone, setTestPhone] = useState("+91 98445 91589");
-  const [testCourse, setTestCourse] = useState("PMP® Certification Exam Prep");
+  const [testCourse, setTestCourse] = useState("PMP® - Project Management Professional");
   const [submittingTest, setSubmittingTest] = useState(false);
   const [testResult, setTestResult] = useState<any>(null);
 
@@ -36,13 +36,13 @@ export default function MarketingPage() {
     medium
   )}&utm_campaign=${encodeURIComponent(campaign)}${term ? `&utm_term=${encodeURIComponent(term)}` : ""}`;
 
-  const curlSnippet = `curl -X POST http://localhost:3000/api/lead-capture \\
+  const curlSnippet = `curl -X POST https://crm.learnerskart.com/api/lead-capture \\
   -H "Content-Type: application/json" \\
   -d '{
     "fullName": "Corporate Learner",
     "email": "learner@enterprise.in",
     "phoneNumber": "+91 98445 91589",
-    "courseName": "PMP® Certification Exam Prep",
+    "courseName": "PMP® - Project Management Professional",
     "leadSource": "WEBSITE",
     "utmSource": "google_ads",
     "utmCampaign": "pmp_q1_2026",
@@ -264,9 +264,9 @@ export default function MarketingPage() {
                   onChange={(e) => setTestCourse(e.target.value)}
                   className="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded"
                 >
-                  <option value="PMP Certification Training">PMP Certification Training</option>
+                  <option value="PMP® - Project Management Professional">PMP® - Project Management Professional</option>
+                  <option value="CSM® - Certified ScrumMaster">CSM® - Certified ScrumMaster</option>
                   <option value="CAPM Exam Prep">CAPM Exam Prep</option>
-                  <option value="Certified ScrumMaster (CSM)">Certified ScrumMaster (CSM)</option>
                   <option value="ITIL 4 Foundation">ITIL 4 Foundation</option>
                   <option value="Lean Six Sigma Green Belt">Lean Six Sigma Green Belt</option>
                 </select>
@@ -322,8 +322,8 @@ export default function MarketingPage() {
           </div>
 
           <p className="text-xs text-slate-600">
-            Embed this JSON POST payload in your WordPress, Webflow, or Next.js website form handler on{" "}
-            <code>https://www.learnerskart.com</code>. The endpoint includes duplicate detection, DPDP Act 2023 consent capture, auto-assignment to active sales representatives, and initial follow-up scheduling.
+            <code>https://www.learnerskart.com</code> is connected to the live webhook endpoint{" "}
+            <code>https://crm.learnerskart.com/api/lead-capture</code>. Developers can also use this JSON POST payload to connect additional forms or landing pages, with duplicate detection, DPDP Act 2023 consent capture, auto-assignment to active sales representatives, and initial follow-up scheduling.
           </p>
 
           <pre className="bg-slate-900 text-slate-100 p-4 rounded text-xs font-mono overflow-x-auto">
