@@ -14,43 +14,28 @@ import {
   Sparkles,
 } from "lucide-react";
 
-const DEMO_ACCOUNTS = [
+const ROLE_ACCESS_INFO = [
   {
     role: "ADMIN",
-    name: "Admin",
-    email: "admin@learnerskart.com",
-    pass: "Admin@123",
+    title: "System Administrator",
     badge: "Full System Access",
     color: "bg-blue-600 text-white",
   },
   {
     role: "SALES REP",
-    name: "Sales Representative",
-    email: "rep@learnerskart.com",
-    pass: "Rep@123",
-    badge: "Leads & Pipeline",
+    title: "Sales Representatives",
+    badge: "Leads, Calls & Pipeline",
     color: "bg-emerald-600 text-white",
-  },
-  {
-    role: "SALES REP 2",
-    name: "Sales Representative 2",
-    email: "rep2@learnerskart.com",
-    pass: "Rep2@123",
-    badge: "Leads & Pipeline",
-    color: "bg-teal-600 text-white",
   },
 ];
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("admin@learnerskart.com");
-  const [password, setPassword] = useState("Admin@123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const selectedAccount = DEMO_ACCOUNTS.find(
-    (a) => a.email.toLowerCase() === email.toLowerCase()
-  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,7 +46,7 @@ export default function LoginPage() {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, rememberMe }),
       });
 
       const data = await res.json();
@@ -76,12 +61,6 @@ export default function LoginPage() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const selectDemoAccount = (acc: (typeof DEMO_ACCOUNTS)[0]) => {
-    setEmail(acc.email);
-    setPassword(acc.pass);
-    setError(null);
   };
 
   return (
@@ -111,34 +90,28 @@ export default function LoginPage() {
             <div className="space-y-2">
               <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
                 <Users className="w-3.5 h-3.5 text-blue-400" />
-                <span>One-Click Role Switcher</span>
+                <span>Authorized CRM Roles</span>
               </div>
-              <div className="space-y-1.5">
-                {DEMO_ACCOUNTS.map((acc) => (
-                  <button
-                    key={acc.email}
-                    type="button"
-                    onClick={() => selectDemoAccount(acc)}
-                    className={`w-full text-left p-2 rounded-lg text-xs transition-all flex items-center justify-between border ${
-                      email === acc.email
-                        ? "bg-slate-800 border-blue-500 text-white shadow-sm"
-                        : "bg-slate-900/60 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800/80"
-                    }`}
+              <div className="space-y-2">
+                {ROLE_ACCESS_INFO.map((item) => (
+                  <div
+                    key={item.role}
+                    className="w-full text-left p-2.5 rounded-lg text-xs flex items-center justify-between border bg-slate-900/60 border-slate-800 text-slate-300"
                   >
                     <div className="truncate pr-2">
                       <span className="font-semibold text-slate-200 block truncate">
-                        {acc.name}
+                        {item.title}
                       </span>
                       <span className="text-[10px] text-slate-400">
-                        {acc.email}
+                        {item.badge}
                       </span>
                     </div>
                     <span
-                      className={`text-[9px] px-2 py-0.5 rounded font-bold uppercase shrink-0 ${acc.color}`}
+                      className={`text-[9px] px-2 py-0.5 rounded font-bold uppercase shrink-0 ${item.color}`}
                     >
-                      {acc.role}
+                      {item.role}
                     </span>
-                  </button>
+                  </div>
                 ))}
               </div>
             </div>
@@ -161,7 +134,7 @@ export default function LoginPage() {
                 Sign in to your CRM portal
               </h2>
               <p className="text-sm text-slate-500 mt-1">
-                Enter your professional credentials or select a demo role from the left pane.
+                Please enter your assigned corporate email and password to continue.
               </p>
             </div>
 
@@ -182,9 +155,10 @@ export default function LoginPage() {
                   <input
                     type="email"
                     required
+                    autoComplete="username"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="name@learnerskart.com"
+                    placeholder="Enter your corporate email"
                     className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all text-slate-900"
                   />
                 </div>
@@ -204,9 +178,10 @@ export default function LoginPage() {
                   <input
                     type="password"
                     required
+                    autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••••••"
+                    placeholder="Enter your password"
                     className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all text-slate-900"
                   />
                 </div>
@@ -216,7 +191,8 @@ export default function LoginPage() {
                 <input
                   id="remember"
                   type="checkbox"
-                  defaultChecked
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
                   className="w-4 h-4 text-blue-600 border-slate-300 rounded focus:ring-blue-500"
                 />
                 <label
@@ -236,11 +212,7 @@ export default function LoginPage() {
                   <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                 ) : (
                   <>
-                    <span>
-                      {selectedAccount
-                        ? `Sign In as ${selectedAccount.name} (${selectedAccount.role})`
-                        : "Sign In to CRM"}
-                    </span>
+                    <span>Sign In to CRM</span>
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}

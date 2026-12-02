@@ -4,7 +4,7 @@ import { verifyPassword, createSessionToken, COOKIE_NAME } from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
   try {
-    const { email, password } = await req.json();
+    const { email, password, rememberMe = false } = await req.json();
 
     if (!email || !password) {
       return NextResponse.json(
@@ -64,15 +64,20 @@ export async function POST(req: NextRequest) {
       user: sessionUser,
     });
 
-    response.cookies.set({
+    const cookieOptions: any = {
       name: COOKIE_NAME,
       value: token,
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
-      maxAge: 60 * 60 * 24 * 7, // 7 days
-    });
+    };
+
+    if (rememberMe) {
+      cookieOptions.maxAge = 60 * 60 * 24 * 7; // 7 days
+    }
+
+    response.cookies.set(cookieOptions);
 
     return response;
   } catch (error: any) {
