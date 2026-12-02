@@ -23,6 +23,8 @@ import {
   X,
   FileText,
   UserCheck,
+  FileSpreadsheet,
+  Link2,
 } from "lucide-react";
 
 const STATUS_COLORS: Record<string, string> = {
@@ -97,6 +99,18 @@ export default function LeadsPage() {
   const [quickNote, setQuickNote] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+
+  // Bulk Import State
+  const [importMode, setImportMode] = useState<"file" | "gsheet">("file");
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [googleSheetUrl, setGoogleSheetUrl] = useState("");
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importResult, setImportResult] = useState<{
+    imported: number;
+    skippedDuplicates: number;
+    errors: string[];
+  } | null>(null);
 
   const fetchLeads = async () => {
     try {
@@ -235,6 +249,71 @@ export default function LeadsPage() {
     } catch (err) {
       console.error(err);
     }
+  };
+
+  const handleBulkImport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setImportError(null);
+    setImportResult(null);
+
+    if (importMode === "file" && !importFile) {
+      setImportError("Please select an Excel (.xlsx, .xls) or CSV (.csv) file.");
+      return;
+    }
+    if (importMode === "gsheet" && !googleSheetUrl.trim()) {
+      setImportError("Please paste a valid Google Sheets link.");
+      return;
+    }
+
+    setImporting(true);
+    try {
+      let res: Response;
+      if (importMode === "file" && importFile) {
+        const fd = new FormData();
+        fd.append("file", importFile);
+        res = await fetch("/api/leads/import", {
+          method: "POST",
+          body: fd,
+        });
+      } else {
+        res = await fetch("/api/leads/import", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ googleSheetUrl: googleSheetUrl.trim() }),
+        });
+      }
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to import leads");
+
+      setImportResult({
+        imported: data.imported || 0,
+        skippedDuplicates: data.skippedDuplicates || 0,
+        errors: data.errors || [],
+      });
+      setActionSuccess(
+        `Bulk import finished: ${data.imported || 0} imported, ${data.skippedDuplicates || 0} duplicates skipped.`
+      );
+      setTimeout(() => setActionSuccess(null), 5000);
+      fetchLeads();
+    } catch (err: any) {
+      setImportError(err.message || "Failed to import file");
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const downloadSampleTemplate = () => {
+    const csv =
+      "Full Name,Email,Phone Number,Course,City,Source,Priority,Notes\n" +
+      "Ananya Rao,ananya.rao@company.com,+91 98445 91589,PMP,Bengaluru,WEBSITE,HIGH,Interested in weekend batch\n";
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "learnerskart_leads_template.csv";
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -707,6 +786,187 @@ export default function LeadsPage() {
                     className="px-5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm shadow-blue-500/25 transition-all"
                   >
                     Save & Assign Lead
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Modal: Bulk Import (Excel, CSV, Google Sheets) */}
+        {isImportOpen && (
+          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95">
+              <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-lg bg-blue-100 text-blue-700">
+                    <FileSpreadsheet className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900">
+                      Bulk Import Leads
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Supports Excel (.xlsx, .xls), CSV (.csv), and Google Sheets
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => {
+                    setIsImportOpen(false);
+                    setImportError(null);
+                    setImportResult(null);
+                  }}
+                  className="text-slate-400 hover:text-slate-700"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <form onSubmit={handleBulkImport} className="p-6 space-y-4">
+                {/* Mode Switcher */}
+                <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImportMode("file");
+                      setImportError(null);
+                    }}
+                    className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                      importMode === "file"
+                        ? "bg-white text-blue-700 shadow-sm"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Excel / CSV File</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImportMode("gsheet");
+                      setImportError(null);
+                    }}
+                    className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                      importMode === "gsheet"
+                        ? "bg-white text-emerald-700 shadow-sm"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    <Link2 className="w-3.5 h-3.5" />
+                    <span>Google Sheets URL</span>
+                  </button>
+                </div>
+
+                {importError && (
+                  <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{importError}</span>
+                  </div>
+                )}
+
+                {importResult && (
+                  <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs space-y-1">
+                    <p className="font-bold text-emerald-900">Import Summary</p>
+                    <p className="text-emerald-800">
+                      • <strong>{importResult.imported}</strong> new leads imported & assigned
+                    </p>
+                    <p className="text-slate-700">
+                      • <strong>{importResult.skippedDuplicates}</strong> duplicates skipped (matching email)
+                    </p>
+                    {importResult.errors.length > 0 && (
+                      <p className="text-rose-700">
+                        • <strong>{importResult.errors.length}</strong> row(s) skipped:{" "}
+                        {importResult.errors.slice(0, 2).join("; ")}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {importMode === "file" ? (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      Choose Excel or CSV File *
+                    </label>
+                    <label className="flex flex-col items-center justify-center w-full h-36 border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-xl bg-slate-50 hover:bg-blue-50/40 cursor-pointer transition-colors p-4 text-center">
+                      <FileSpreadsheet className="w-8 h-8 text-blue-600 mb-2" />
+                      {importFile ? (
+                        <div>
+                          <p className="text-xs font-bold text-slate-800">{importFile.name}</p>
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            {(importFile.size / 1024).toFixed(1)} KB • Click to change file
+                          </p>
+                        </div>
+                      ) : (
+                        <div>
+                          <p className="text-xs font-semibold text-slate-700">
+                            Click to select a file from your computer
+                          </p>
+                          <p className="text-[11px] text-slate-500 mt-1">
+                            Allowed formats: <strong>.xlsx</strong>, <strong>.xls</strong>, <strong>.csv</strong>, <strong>.ods</strong>
+                          </p>
+                        </div>
+                      )}
+                      <input
+                        type="file"
+                        accept=".csv,.xlsx,.xls,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0] || null;
+                          setImportFile(file);
+                          setImportError(null);
+                        }}
+                      />
+                    </label>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Google Sheets Share Link *
+                    </label>
+                    <input
+                      type="url"
+                      value={googleSheetUrl}
+                      onChange={(e) => setGoogleSheetUrl(e.target.value)}
+                      placeholder="https://docs.google.com/spreadsheets/d/..."
+                      className="w-full px-3 py-2.5 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
+                    />
+                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                      Make sure the Google Sheet sharing is set to{" "}
+                      <strong>Anyone with the link (Viewer)</strong>, or download it from Google Sheets as{" "}
+                      <strong>Excel (.xlsx) / CSV (.csv)</strong> and upload via the first tab.
+                    </p>
+                  </div>
+                )}
+
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-2 text-[11px] text-slate-600">
+                  <span>
+                    Columns supported: <strong>Full Name, Email, Phone Number</strong>, Course, City, Source, Notes
+                  </span>
+                  <button
+                    type="button"
+                    onClick={downloadSampleTemplate}
+                    className="text-blue-600 hover:underline font-semibold shrink-0"
+                  >
+                    Sample CSV
+                  </button>
+                </div>
+
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setIsImportOpen(false)}
+                    className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg"
+                  >
+                    Close
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={importing}
+                    className="px-5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm disabled:opacity-50 flex items-center gap-1.5"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{importing ? "Importing..." : "Start Import"}</span>
                   </button>
                 </div>
               </form>

@@ -1,7 +1,64 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { LeadSource, Priority, LeadStatus } from "@prisma/client";
+import { LeadSource, Priority, LeadStatus, FollowUpType, FollowUpStatus } from "@prisma/client";
+import * as XLSX from "xlsx";
+
+function normalizeKey(key: string): string {
+  return key.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function getField(row: Record<string, any>, aliases: string[]): string {
+  for (const key of Object.keys(row)) {
+    const norm = normalizeKey(key);
+    if (aliases.includes(norm)) {
+      const val = row[key];
+      if (val !== undefined && val !== null && String(val).trim() !== "") {
+        return String(val).trim();
+      }
+    }
+  }
+  return "";
+}
+
+function normalizeLeadSource(raw: string): LeadSource {
+  const clean = raw.toUpperCase().replace(/[\s-]+/g, "_");
+  if ((Object.values(LeadSource) as string[]).includes(clean)) {
+    return clean as LeadSource;
+  }
+  if (clean.includes("GOOGLE")) return LeadSource.GOOGLE_ADS;
+  if (clean.includes("FACEBOOK") || clean.includes("FB")) return LeadSource.FACEBOOK_ADS;
+  if (clean.includes("INSTA")) return LeadSource.INSTAGRAM;
+  if (clean.includes("LINKEDIN")) return LeadSource.LINKEDIN;
+  if (clean.includes("WHATSAPP")) return LeadSource.WHATSAPP;
+  if (clean.includes("PHONE") || clean.includes("CALL")) return LeadSource.PHONE_CALL;
+  if (clean.includes("REF")) return LeadSource.REFERRAL;
+  if (clean.includes("ORGANIC")) return LeadSource.ORGANIC_SEARCH;
+  return LeadSource.WEBSITE;
+}
+
+function normalizePriority(raw: string): Priority {
+  const clean = raw.toUpperCase().trim();
+  if ((Object.values(Priority) as string[]).includes(clean)) {
+    return clean as Priority;
+  }
+  return Priority.MEDIUM;
+}
+
+function buildGoogleSheetCsvUrl(rawUrl: string): string | null {
+  try {
+    const url = new URL(rawUrl.trim());
+    if (!url.hostname.includes("docs.google.com")) return null;
+    const match = url.pathname.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+    if (!match) return null;
+    const sheetId = match[1];
+    const gidMatch = (url.search + url.hash).match(/gid=([0-9]+)/);
+    const gid = gidMatch ? gidMatch[1] : null;
+    return `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv${gid ? `&gid=${gid}` : ""}`;
+  } catch {
+    return null;
+  }
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -10,10 +67,90 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { rows } = await req.json();
+    let rows: Record<string, any>[] = [];
+    let importSourceLabel = "CSV/Excel upload";
+
+    const contentType = req.headers.get("content-type") || "";
+
+    if (contentType.includes("multipart/form-data")) {
+      const formData = await req.formData();
+      const file = formData.get("file") as File | null;
+      const googleSheetUrl = formData.get("googleSheetUrl") as string | null;
+
+      if (file) {
+        const fileName = file.name.toLowerCase();
+        const allowedExt = [".csv", ".xlsx", ".xls", ".ods"];
+        if (!allowedExt.some((ext) => fileName.endsWith(ext))) {
+          return NextResponse.json(
+            { error: "Unsupported file type. Please upload an Excel (.xlsx, .xls), CSV (.csv), or ODS file." },
+            { status: 400 }
+          );
+        }
+        importSourceLabel = file.name;
+        const buffer = Buffer.from(await file.arrayBuffer());
+        const workbook = XLSX.read(buffer, { type: "buffer", raw: false });
+        const firstSheet = workbook.SheetNames[0];
+        if (!firstSheet) {
+          return NextResponse.json({ error: "No worksheet found inside uploaded file." }, { status: 400 });
+        }
+        rows = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheet], { defval: "" });
+      } else if (googleSheetUrl) {
+        const csvUrl = buildGoogleSheetCsvUrl(googleSheetUrl);
+        if (!csvUrl) {
+          return NextResponse.json(
+            { error: "Invalid Google Sheets link. Paste a valid https://docs.google.com/spreadsheets/d/... URL." },
+            { status: 400 }
+          );
+        }
+        importSourceLabel = "Google Sheets";
+        const gsRes = await fetch(csvUrl, { redirect: "follow" });
+        const csvText = await gsRes.text();
+        if (!gsRes.ok || csvText.trim().startsWith("<!DOCTYPE") || csvText.includes("<html")) {
+          return NextResponse.json(
+            {
+              error:
+                "Could not access this Google Sheet. Please set sharing to 'Anyone with the link (Viewer)' or download it as .xlsx / .csv and upload it.",
+            },
+            { status: 400 }
+          );
+        }
+        const workbook = XLSX.read(csvText, { type: "string", raw: false });
+        const firstSheet = workbook.SheetNames[0];
+        rows = firstSheet ? XLSX.utils.sheet_to_json(workbook.Sheets[firstSheet], { defval: "" }) : [];
+      }
+    } else {
+      const body = await req.json();
+      if (body.googleSheetUrl) {
+        const csvUrl = buildGoogleSheetCsvUrl(body.googleSheetUrl);
+        if (!csvUrl) {
+          return NextResponse.json(
+            { error: "Invalid Google Sheets link. Paste a valid https://docs.google.com/spreadsheets/d/... URL." },
+            { status: 400 }
+          );
+        }
+        importSourceLabel = "Google Sheets";
+        const gsRes = await fetch(csvUrl, { redirect: "follow" });
+        const csvText = await gsRes.text();
+        if (!gsRes.ok || csvText.trim().startsWith("<!DOCTYPE") || csvText.includes("<html")) {
+          return NextResponse.json(
+            {
+              error:
+                "Could not access this Google Sheet. Please set sharing to 'Anyone with the link (Viewer)' or download it as .xlsx / .csv and upload it.",
+            },
+            { status: 400 }
+          );
+        }
+        const workbook = XLSX.read(csvText, { type: "string", raw: false });
+        const firstSheet = workbook.SheetNames[0];
+        rows = firstSheet ? XLSX.utils.sheet_to_json(workbook.Sheets[firstSheet], { defval: "" }) : [];
+      } else if (Array.isArray(body.rows)) {
+        rows = body.rows;
+      }
+    }
+
     if (!Array.isArray(rows) || rows.length === 0) {
       return NextResponse.json(
-        { error: "No records found in import payload" },
+        { error: "No records found in the uploaded file or sheet." },
         { status: 400 }
       );
     }
@@ -24,25 +161,42 @@ export async function POST(req: NextRequest) {
       errors: [] as string[],
     };
 
+    // Load courses and active sales reps once for efficient matching & round-robin assignment
+    const allCourses = await prisma.course.findMany({ where: { isActive: true } });
+    const salesReps = await prisma.user.findMany({
+      where: { role: "SALES_REPRESENTATIVE", isActive: true },
+      include: { _count: { select: { assignedLeads: true } } },
+      orderBy: { assignedLeads: { _count: "asc" } },
+    });
+
+    let repCursor = 0;
     const year = new Date().getFullYear();
-    let currentCount = await prisma.lead.count();
+    const prefix = `LK-LD-${year}-`;
+    const latestLead = await prisma.lead.findFirst({
+      where: { leadCode: { startsWith: prefix } },
+      orderBy: { leadCode: "desc" },
+      select: { leadCode: true },
+    });
+    let nextSeq = latestLead ? parseInt(latestLead.leadCode.slice(prefix.length), 10) || 0 : 0;
 
-    for (const row of rows) {
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
       try {
-        const fullName = row.fullName || row["Full Name"] || row.name;
-        const email = (row.email || row.Email || "").toLowerCase().trim();
-        const phoneNumber = String(row.phoneNumber || row["Phone Number"] || row.phone || "").trim();
+        const email = getField(row, ["email", "emailaddress", "mail", "corporateemail"]).toLowerCase();
+        const rawName = getField(row, ["fullname", "name", "studentname", "learnername", "candidate", "candidatename", "leadname"]);
+        const fullName = rawName || (email ? email.split("@")[0] : "");
+        const phoneNumber =
+          getField(row, ["phonenumber", "phone", "mobile", "mobilenumber", "contact", "contactnumber", "whatsapp", "whatsappnumber"]) ||
+          "Not provided";
 
-        if (!fullName || !email || !phoneNumber) {
-          results.errors.push(`Row missing name/email/phone: ${JSON.stringify(row)}`);
+        if (!fullName || !email) {
+          results.errors.push(`Row ${i + 2}: Missing required email or name.`);
           continue;
         }
 
-        // Duplicate Check
+        // Duplicate Check strictly by email
         const existing = await prisma.lead.findFirst({
-          where: {
-            OR: [{ email }, { phoneNumber }],
-          },
+          where: { email },
         });
 
         if (existing) {
@@ -50,37 +204,81 @@ export async function POST(req: NextRequest) {
           continue;
         }
 
-        currentCount++;
-        const leadCode = `LK-LD-${year}-${String(currentCount).padStart(4, "0")}`;
+        const courseText = getField(row, ["course", "coursename", "interestedcourse", "program", "certification"]);
+        let interestedCourseId: string | null = null;
+        if (courseText) {
+          const lower = courseText.toLowerCase();
+          const matched = allCourses.find(
+            (c) =>
+              c.name.toLowerCase().includes(lower) ||
+              lower.includes(c.courseCode.toLowerCase().replace("lk-crs-", "")) ||
+              c.courseCode.toLowerCase().includes(lower)
+          );
+          if (matched) interestedCourseId = matched.id;
+        }
 
-        await prisma.lead.create({
+        let assigneeId = user.id;
+        if (user.role !== "SALES_REPRESENTATIVE" && salesReps.length > 0) {
+          assigneeId = salesReps[repCursor % salesReps.length].id;
+          repCursor++;
+        }
+
+        nextSeq++;
+        const leadCode = `${prefix}${String(nextSeq).padStart(4, "0")}`;
+        const followUpDue = new Date();
+        followUpDue.setHours(followUpDue.getHours() + 2);
+
+        const city = getField(row, ["city", "location"]) || null;
+        const state = getField(row, ["state"]) || "Karnataka";
+        const country = getField(row, ["country"]) || "India";
+        const notes = getField(row, ["notes", "note", "remarks", "comment", "comments", "message"]) || `Imported from ${importSourceLabel}`;
+        const sourceRaw = getField(row, ["leadsource", "source", "channel"]);
+        const priorityRaw = getField(row, ["priority"]);
+
+        const createdLead = await prisma.lead.create({
           data: {
             leadCode,
             fullName,
             email,
             phoneNumber,
-            city: row.city || row.City || null,
-            state: row.state || row.State || "Karnataka",
-            country: row.country || row.Country || "India",
-            leadSource: LeadSource.WEBSITE,
-            priority: Priority.MEDIUM,
+            whatsappNumber: phoneNumber !== "Not provided" ? phoneNumber : null,
+            city,
+            state,
+            country,
+            interestedCourseId,
+            leadSource: normalizeLeadSource(sourceRaw),
+            priority: normalizePriority(priorityRaw),
             leadStatus: LeadStatus.NEW,
-            assignedSalesRepId: user.id,
+            notes,
+            nextFollowUpDate: followUpDue,
+            assignedSalesRepId: assigneeId,
             createdById: user.id,
             consentObtained: true,
             activities: {
               create: {
                 actorId: user.id,
                 activityType: "LEAD_CREATED",
-                description: `Bulk imported by ${user.name}`,
+                description: `Bulk imported (${importSourceLabel}) by ${user.name}`,
               },
             },
           },
         });
 
+        await prisma.followUp.create({
+          data: {
+            leadId: createdLead.id,
+            assignedToId: assigneeId,
+            scheduledDate: followUpDue,
+            type: FollowUpType.CALL,
+            status: FollowUpStatus.PENDING,
+            title: `Initial call with ${fullName}`,
+            completionNotes: `Bulk imported from ${importSourceLabel}`,
+          },
+        });
+
         results.imported++;
       } catch (err: any) {
-        results.errors.push(err.message);
+        results.errors.push(`Row ${i + 2}: ${err.message}`);
       }
     }
 
