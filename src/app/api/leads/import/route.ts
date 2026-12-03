@@ -67,8 +67,23 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const isAdminUser =
+      user.role === "SUPER_ADMIN" ||
+      user.role === "ADMIN" ||
+      user.role === "SALES_MANAGER";
+    const isMarketingUser = user.role === "MARKETING";
+
+    if (!isAdminUser && !isMarketingUser) {
+      return NextResponse.json(
+        { error: "Access denied: Only Admin and Marketing roles can bulk import leads." },
+        { status: 403 }
+      );
+    }
+
     let rows: Record<string, any>[] = [];
     let importSourceLabel = "CSV/Excel upload";
+    let distributionMode = isAdminUser ? "ROUND_ROBIN" : "UNASSIGNED";
+    let requestedRepId = "";
 
     const contentType = req.headers.get("content-type") || "";
 
@@ -76,6 +91,19 @@ export async function POST(req: NextRequest) {
       const formData = await req.formData();
       const file = formData.get("file") as File | null;
       const googleSheetUrl = formData.get("googleSheetUrl") as string | null;
+      const formDistMode = formData.get("distributionMode") as string | null;
+      const formRepId = formData.get("assignedSalesRepId") as string | null;
+
+      if (!isAdminUser && (formRepId || (formDistMode && formDistMode !== "UNASSIGNED"))) {
+        return NextResponse.json(
+          { error: "Access denied: Only Administrators can distribute leads to sales representatives." },
+          { status: 403 }
+        );
+      }
+      if (isAdminUser) {
+        if (formDistMode) distributionMode = formDistMode;
+        if (formRepId) requestedRepId = formRepId;
+      }
 
       if (file) {
         const fileName = file.name.toLowerCase();
@@ -120,6 +148,18 @@ export async function POST(req: NextRequest) {
       }
     } else {
       const body = await req.json();
+
+      if (!isAdminUser && (body.assignedSalesRepId || (body.distributionMode && body.distributionMode !== "UNASSIGNED"))) {
+        return NextResponse.json(
+          { error: "Access denied: Only Administrators can distribute leads to sales representatives." },
+          { status: 403 }
+        );
+      }
+      if (isAdminUser) {
+        if (body.distributionMode) distributionMode = body.distributionMode;
+        if (body.assignedSalesRepId) requestedRepId = body.assignedSalesRepId;
+      }
+
       if (body.googleSheetUrl) {
         const csvUrl = buildGoogleSheetCsvUrl(body.googleSheetUrl);
         if (!csvUrl) {
@@ -217,10 +257,17 @@ export async function POST(req: NextRequest) {
           if (matched) interestedCourseId = matched.id;
         }
 
-        let assigneeId = user.id;
-        if (user.role !== "SALES_REPRESENTATIVE" && salesReps.length > 0) {
-          assigneeId = salesReps[repCursor % salesReps.length].id;
-          repCursor++;
+        let assigneeId: string | null = null;
+        if (isAdminUser) {
+          if (distributionMode === "UNASSIGNED") {
+            assigneeId = null;
+          } else if (distributionMode === "SPECIFIC_REP" && requestedRepId) {
+            const validRep = salesReps.find((r) => r.id === requestedRepId);
+            assigneeId = validRep ? validRep.id : null;
+          } else if (salesReps.length > 0) {
+            assigneeId = salesReps[repCursor % salesReps.length].id;
+            repCursor++;
+          }
         }
 
         nextSeq++;
@@ -264,17 +311,19 @@ export async function POST(req: NextRequest) {
           },
         });
 
-        await prisma.followUp.create({
-          data: {
-            leadId: createdLead.id,
-            assignedToId: assigneeId,
-            scheduledDate: followUpDue,
-            type: FollowUpType.CALL,
-            status: FollowUpStatus.PENDING,
-            title: `Initial call with ${fullName}`,
-            completionNotes: `Bulk imported from ${importSourceLabel}`,
-          },
-        });
+        if (assigneeId) {
+          await prisma.followUp.create({
+            data: {
+              leadId: createdLead.id,
+              assignedToId: assigneeId,
+              scheduledDate: followUpDue,
+              type: FollowUpType.CALL,
+              status: FollowUpStatus.PENDING,
+              title: `Initial call with ${fullName}`,
+              completionNotes: `Bulk imported from ${importSourceLabel}`,
+            },
+          });
+        }
 
         results.imported++;
       } catch (err: any) {

@@ -121,6 +121,8 @@ export default function LeadsPage() {
   const [importMode, setImportMode] = useState<"file" | "gsheet">("file");
   const [importFile, setImportFile] = useState<File | null>(null);
   const [googleSheetUrl, setGoogleSheetUrl] = useState("");
+  const [importDistributionMode, setImportDistributionMode] = useState<"ROUND_ROBIN" | "SPECIFIC_REP" | "UNASSIGNED">("ROUND_ROBIN");
+  const [importRepId, setImportRepId] = useState("");
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const [importResult, setImportResult] = useState<{
@@ -128,6 +130,15 @@ export default function LeadsPage() {
     skippedDuplicates: number;
     errors: string[];
   } | null>(null);
+
+  // Admin-Only Lead Distribution State
+  const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([]);
+  const [isDistributeOpen, setIsDistributeOpen] = useState(false);
+  const [distributeScope, setDistributeScope] = useState<"SELECTED" | "UNASSIGNED">("SELECTED");
+  const [distributeMode, setDistributeMode] = useState<"ROUND_ROBIN" | "SPECIFIC_REP" | "UNASSIGNED">("ROUND_ROBIN");
+  const [distributeRepId, setDistributeRepId] = useState("");
+  const [distributing, setDistributing] = useState(false);
+  const [distributeError, setDistributeError] = useState<string | null>(null);
 
   const isAdminUser =
     currentUser?.role === "SUPER_ADMIN" ||
@@ -179,7 +190,7 @@ export default function LeadsPage() {
         const empRes = await fetch("/api/employees");
         if (empRes.ok) {
           const eData = await empRes.json();
-          setReps((eData.employees || []).filter((e: any) => e.role === "SALES_REPRESENTATIVE"));
+          setReps((eData.employees || []).filter((e: any) => e.role === "SALES_REPRESENTATIVE" && e.isActive !== false));
         }
       }
     } catch {}
@@ -321,6 +332,45 @@ export default function LeadsPage() {
     }
   };
 
+  const handleDistributeLeads = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setDistributeError(null);
+    if (distributeScope === "SELECTED" && selectedLeadIds.length === 0) {
+      setDistributeError("Please select at least one lead or choose 'All Unassigned Leads'.");
+      return;
+    }
+    if (distributeMode === "SPECIFIC_REP" && !distributeRepId) {
+      setDistributeError("Please choose a target Sales Representative.");
+      return;
+    }
+
+    setDistributing(true);
+    try {
+      const res = await fetch("/api/leads/distribute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          leadIds: distributeScope === "SELECTED" ? selectedLeadIds : undefined,
+          distributeAllUnassigned: distributeScope === "UNASSIGNED",
+          mode: distributeMode,
+          assignedSalesRepId: distributeMode === "SPECIFIC_REP" ? distributeRepId : undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to distribute leads");
+
+      setIsDistributeOpen(false);
+      setSelectedLeadIds([]);
+      setActionSuccess(`Distributed ${data.distributed} lead(s) successfully!`);
+      setTimeout(() => setActionSuccess(null), 4500);
+      fetchLeads();
+    } catch (err: any) {
+      setDistributeError(err.message || "Distribution failed");
+    } finally {
+      setDistributing(false);
+    }
+  };
+
   const handleUpdateLeadStatus = async (leadId: string, leadStatus: string) => {
     try {
       const res = await fetch(`/api/leads/${leadId}`, {
@@ -421,6 +471,12 @@ export default function LeadsPage() {
       if (importMode === "file" && importFile) {
         const fd = new FormData();
         fd.append("file", importFile);
+        if (isAdminUser) {
+          fd.append("distributionMode", importDistributionMode);
+          if (importDistributionMode === "SPECIFIC_REP" && importRepId) {
+            fd.append("assignedSalesRepId", importRepId);
+          }
+        }
         res = await fetch("/api/leads/import", {
           method: "POST",
           body: fd,
@@ -429,7 +485,15 @@ export default function LeadsPage() {
         res = await fetch("/api/leads/import", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ googleSheetUrl: googleSheetUrl.trim() }),
+          body: JSON.stringify({
+            googleSheetUrl: googleSheetUrl.trim(),
+            ...(isAdminUser
+              ? {
+                  distributionMode: importDistributionMode,
+                  assignedSalesRepId: importDistributionMode === "SPECIFIC_REP" ? importRepId : undefined,
+                }
+              : {}),
+          }),
         });
       }
 
@@ -507,13 +571,33 @@ export default function LeadsPage() {
               <span>Export CSV</span>
             </a>
 
-            <button
-              onClick={() => setIsImportOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg border border-slate-300 transition-colors"
-            >
-              <Upload className="w-4 h-4 text-slate-500" />
-              <span>Bulk Import</span>
-            </button>
+            {(isAdminUser || isMarketingUser) && (
+              <button
+                onClick={() => setIsImportOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg border border-slate-300 transition-colors"
+              >
+                <Upload className="w-4 h-4 text-slate-500" />
+                <span>Bulk Import</span>
+              </button>
+            )}
+
+            {isAdminUser && (
+              <button
+                onClick={() => {
+                  setDistributeError(null);
+                  setDistributeScope(selectedLeadIds.length > 0 ? "SELECTED" : "UNASSIGNED");
+                  setIsDistributeOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg border border-indigo-200 transition-colors"
+              >
+                <UserCheck className="w-4 h-4 text-indigo-600" />
+                <span>
+                  {selectedLeadIds.length > 0
+                    ? `Distribute (${selectedLeadIds.length})`
+                    : "Distribute Leads"}
+                </span>
+              </button>
+            )}
 
             <button
               onClick={() => setIsAddOpen(true)}
@@ -578,6 +662,7 @@ export default function LeadsPage() {
               className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 text-slate-800 font-medium"
             >
               <option value="">All Sales Reps</option>
+              <option value="UNASSIGNED">Unassigned Leads Only</option>
               {reps.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.designation || r.name} ({r.email})
@@ -612,6 +697,19 @@ export default function LeadsPage() {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                  {isAdminUser && (
+                    <th className="py-3.5 px-3 w-10">
+                      <input
+                        type="checkbox"
+                        checked={leads.length > 0 && selectedLeadIds.length === leads.length}
+                        onChange={(e) =>
+                          setSelectedLeadIds(e.target.checked ? leads.map((l) => l.id) : [])
+                        }
+                        className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                        title="Select All Visible Leads"
+                      />
+                    </th>
+                  )}
                   <th className="py-3.5 px-4">Lead ID & Name</th>
                   <th className="py-3.5 px-4">Course & Expected Fee</th>
                   <th className="py-3.5 px-4">Source & Campaign</th>
@@ -625,14 +723,14 @@ export default function LeadsPage() {
               <tbody className="divide-y divide-slate-100 text-xs">
                 {loading ? (
                   <tr>
-                    <td colSpan={8} className="py-12 text-center text-slate-400">
+                    <td colSpan={isAdminUser ? 9 : 8} className="py-12 text-center text-slate-400">
                       <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
                       Loading leads...
                     </td>
                   </tr>
                 ) : leads.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-12 text-center text-slate-400">
+                    <td colSpan={isAdminUser ? 9 : 8} className="py-12 text-center text-slate-400">
                       <Users2 className="w-10 h-10 mx-auto text-slate-300 mb-2" />
                       <p className="font-semibold text-slate-700">No leads found</p>
                       <p className="text-xs text-slate-400 mt-1">
@@ -647,6 +745,22 @@ export default function LeadsPage() {
                       className="hover:bg-slate-50/80 transition-colors group cursor-pointer"
                       onClick={() => setSelectedLead(l)}
                     >
+                      {isAdminUser && (
+                        <td className="py-3.5 px-3" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            checked={selectedLeadIds.includes(l.id)}
+                            onChange={(e) => {
+                              setSelectedLeadIds((prev) =>
+                                e.target.checked
+                                  ? [...prev, l.id]
+                                  : prev.filter((id) => id !== l.id)
+                              );
+                            }}
+                            className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                          />
+                        </td>
+                      )}
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-2">
                           <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
@@ -704,13 +818,31 @@ export default function LeadsPage() {
                         </span>
                       </td>
 
-                      <td className="py-3.5 px-4">
-                        <div className="text-slate-800 font-medium">
-                          {l.assignedSalesRep?.name || "Unassigned"}
-                        </div>
-                        <div className="text-[10px] text-slate-400">
-                          {l.assignedSalesRep?.email}
-                        </div>
+                      <td className="py-3.5 px-4" onClick={(e) => isAdminUser && e.stopPropagation()}>
+                        {isAdminUser ? (
+                          <select
+                            value={l.assignedSalesRepId || ""}
+                            onChange={(e) => handleReassignLead(l.id, e.target.value)}
+                            className="w-full max-w-[190px] px-2 py-1 text-[11px] font-medium bg-slate-50 hover:bg-white border border-slate-200 rounded-md text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                            title="Assign or distribute lead to a Sales Representative"
+                          >
+                            <option value="">Unassigned</option>
+                            {reps.map((r) => (
+                              <option key={r.id} value={r.id}>
+                                {r.designation || r.name} ({r.email})
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <>
+                            <div className="text-slate-800 font-medium">
+                              {l.assignedSalesRep?.name || "Unassigned"}
+                            </div>
+                            <div className="text-[10px] text-slate-400">
+                              {l.assignedSalesRep?.email}
+                            </div>
+                          </>
+                        )}
                       </td>
 
                       <td className="py-3.5 px-4">
@@ -966,6 +1098,7 @@ export default function LeadsPage() {
                         className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 font-medium"
                       >
                         <option value="">Auto Round-Robin Assignment</option>
+                        <option value="UNASSIGNED">Leave Unassigned (Distribute Later)</option>
                         {reps.map((r) => (
                           <option key={r.id} value={r.id}>
                             {r.designation || r.name} ({r.email})
@@ -1166,8 +1299,8 @@ export default function LeadsPage() {
           </div>
         )}
 
-        {/* Modal: Bulk Import (Excel, CSV, Google Sheets) */}
-        {isImportOpen && (
+        {/* Modal: Bulk Import (Excel, CSV, Google Sheets) — Admin & Marketing Only */}
+        {isImportOpen && (isAdminUser || isMarketingUser) && (
           <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
             <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95">
               <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
@@ -1325,6 +1458,44 @@ export default function LeadsPage() {
                   </button>
                 </div>
 
+                {isAdminUser ? (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Lead Distribution (Admin Only)
+                    </label>
+                    <select
+                      value={
+                        importDistributionMode === "SPECIFIC_REP"
+                          ? importRepId
+                          : importDistributionMode
+                      }
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === "ROUND_ROBIN" || val === "UNASSIGNED") {
+                          setImportDistributionMode(val);
+                          setImportRepId("");
+                        } else {
+                          setImportDistributionMode("SPECIFIC_REP");
+                          setImportRepId(val);
+                        }
+                      }}
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 font-medium bg-white"
+                    >
+                      <option value="ROUND_ROBIN">Auto Round-Robin across Sales Representatives</option>
+                      <option value="UNASSIGNED">Leave Unassigned (Distribute Later)</option>
+                      {reps.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          Assign all to {r.designation || r.name} ({r.email})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : (
+                  <div className="p-2.5 rounded-lg bg-blue-50 border border-blue-200 text-[11px] text-blue-800">
+                    Imported leads are saved as <strong>Unassigned</strong> so Admin can distribute them to Sales Representatives.
+                  </div>
+                )}
+
                 <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-3">
                   <button
                     type="button"
@@ -1340,6 +1511,130 @@ export default function LeadsPage() {
                   >
                     <Upload className="w-3.5 h-3.5" />
                     <span>{importing ? "Importing..." : "Start Import"}</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Modal: Distribute Leads (Admin Only) */}
+        {isDistributeOpen && isAdminUser && (
+          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95">
+              <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-indigo-50">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-lg bg-indigo-100 text-indigo-700">
+                    <UserCheck className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900">
+                      Distribute Leads to Sales Reps
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Admin-only lead assignment and round-robin balancing
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => {
+                    setIsDistributeOpen(false);
+                    setDistributeError(null);
+                  }}
+                  className="text-slate-400 hover:text-slate-700"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <form onSubmit={handleDistributeLeads} className="p-6 space-y-4">
+                {distributeError && (
+                  <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{distributeError}</span>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Which Leads to Distribute
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setDistributeScope("SELECTED")}
+                      className={`py-2 px-3 rounded-lg text-xs font-semibold border transition-colors ${
+                        distributeScope === "SELECTED"
+                          ? "bg-indigo-600 text-white border-indigo-600"
+                          : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                      }`}
+                    >
+                      Selected ({selectedLeadIds.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDistributeScope("UNASSIGNED")}
+                      className={`py-2 px-3 rounded-lg text-xs font-semibold border transition-colors ${
+                        distributeScope === "UNASSIGNED"
+                          ? "bg-indigo-600 text-white border-indigo-600"
+                          : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                      }`}
+                    >
+                      All Unassigned Leads
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Distribution Method
+                  </label>
+                  <select
+                    value={distributeMode}
+                    onChange={(e) => setDistributeMode(e.target.value as any)}
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 font-medium bg-white"
+                  >
+                    <option value="ROUND_ROBIN">Even Round-Robin Across Active Sales Reps</option>
+                    <option value="SPECIFIC_REP">Assign All to Specific Sales Representative</option>
+                    <option value="UNASSIGNED">Mark Unassigned</option>
+                  </select>
+                </div>
+
+                {distributeMode === "SPECIFIC_REP" && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      Target Sales Representative *
+                    </label>
+                    <select
+                      value={distributeRepId}
+                      onChange={(e) => setDistributeRepId(e.target.value)}
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 font-medium bg-white"
+                    >
+                      <option value="">Select Sales Representative...</option>
+                      {reps.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.designation || r.name} ({r.email})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setIsDistributeOpen(false)}
+                    className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={distributing}
+                    className="px-5 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm disabled:opacity-50 flex items-center gap-1.5"
+                  >
+                    <UserCheck className="w-3.5 h-3.5" />
+                    <span>{distributing ? "Distributing..." : "Distribute Leads"}</span>
                   </button>
                 </div>
               </form>

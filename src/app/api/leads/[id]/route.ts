@@ -154,10 +154,30 @@ export async function PATCH(
       });
 
       if (body.assignedSalesRepId) {
-        await prisma.followUp.updateMany({
+        const pendingUpdated = await prisma.followUp.updateMany({
           where: { leadId: params.id, status: "PENDING" },
           data: { assignedToId: body.assignedSalesRepId },
         });
+        if (
+          pendingUpdated.count === 0 &&
+          currentLead.leadStatus !== "CONVERTED" &&
+          currentLead.leadStatus !== "LOST" &&
+          currentLead.leadStatus !== "NOT_INTERESTED"
+        ) {
+          const due = new Date();
+          due.setHours(due.getHours() + 2);
+          await prisma.followUp.create({
+            data: {
+              leadId: params.id,
+              assignedToId: body.assignedSalesRepId,
+              scheduledDate: due,
+              type: "CALL",
+              status: "PENDING",
+              title: `Initial follow-up with ${currentLead.fullName}`,
+              completionNotes: `Assigned to ${targetRep?.name || "Sales Representative"} by ${user.name}`,
+            },
+          });
+        }
       }
     }
 

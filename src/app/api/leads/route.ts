@@ -32,7 +32,11 @@ export async function GET(req: NextRequest) {
         ? (status as LeadStatus)
         : { notIn: [LeadStatus.LOST, LeadStatus.NOT_INTERESTED] };
     } else {
-      if (assignedRepId) where.assignedSalesRepId = assignedRepId;
+      if (assignedRepId === "UNASSIGNED") {
+        where.assignedSalesRepId = null;
+      } else if (assignedRepId) {
+        where.assignedSalesRepId = assignedRepId;
+      }
       if (status) where.leadStatus = status as LeadStatus;
     }
 
@@ -128,24 +132,37 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const isAdminUser =
+      user.role === "SUPER_ADMIN" ||
+      user.role === "ADMIN" ||
+      user.role === "SALES_MANAGER";
+
+    if (user.role === "MARKETING" && assignedSalesRepId) {
+      return NextResponse.json(
+        { error: "Access denied: Only Administrators can assign or distribute leads to sales representatives." },
+        { status: 403 }
+      );
+    }
+
     // Determine assigned sales representative by role:
     // - Sales Rep always gets assigned to self
-    // - Admin can explicitly pick a Sales Rep or fallback to round-robin
-    // - Marketing always routes to round-robin Sales Rep
+    // - Admin can explicitly pick a Sales Rep, leave UNASSIGNED, or fallback to round-robin
+    // - Marketing creates Unassigned leads queued for Admin distribution
     let effectiveAssigneeId: string | null = null;
     if (user.role === "SALES_REPRESENTATIVE") {
       effectiveAssigneeId = user.id;
-    } else if (
-      (user.role === "SUPER_ADMIN" || user.role === "ADMIN" || user.role === "SALES_MANAGER") &&
-      assignedSalesRepId
-    ) {
-      effectiveAssigneeId = assignedSalesRepId;
-    } else {
-      const nextRep = await prisma.user.findFirst({
-        where: { role: "SALES_REPRESENTATIVE", isActive: true },
-        orderBy: { assignedLeads: { _count: "asc" } },
-      });
-      effectiveAssigneeId = nextRep?.id || user.id;
+    } else if (isAdminUser) {
+      if (assignedSalesRepId === "UNASSIGNED") {
+        effectiveAssigneeId = null;
+      } else if (assignedSalesRepId) {
+        effectiveAssigneeId = assignedSalesRepId;
+      } else {
+        const nextRep = await prisma.user.findFirst({
+          where: { role: "SALES_REPRESENTATIVE", isActive: true },
+          orderBy: { assignedLeads: { _count: "asc" } },
+        });
+        effectiveAssigneeId = nextRep?.id || null;
+      }
     }
 
     // Generate collision-safe Lead Code: LK-LD-YYYY-XXXX
