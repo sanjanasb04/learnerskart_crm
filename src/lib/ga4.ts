@@ -15,12 +15,16 @@ export interface GA4AnalyticsSummary {
 export async function getGA4TrafficSummary(): Promise<GA4AnalyticsSummary> {
   const propertyId = process.env.GA4_PROPERTY_ID || null;
 
-  // Fetch local privacy-conscious website event analytics
-  const totalEvents = await prisma.websiteEvent.count();
-  const uniqueSessions = await prisma.websiteEvent.groupBy({
-    by: ["anonymousSessionId"],
+  // Fetch local privacy-conscious website event analytics (excluding cache-buster reload loops)
+  const cleanWhere = {
+    NOT: { pageUrl: { contains: "cb=" } },
+  };
+  const totalEvents = await prisma.websiteEvent.count({ where: cleanWhere });
+  const uniqueVisitorsByIp = await prisma.websiteEvent.groupBy({
+    by: ["ipHash"],
+    where: { ...cleanWhere, ipHash: { not: null } },
   });
-  const localVisitorCount = Math.max(uniqueSessions.length, 1248); // realistic baseline if fresh
+  const localVisitorCount = uniqueVisitorsByIp.length;
 
   if (!propertyId || !process.env.GOOGLE_APPLICATION_CREDENTIALS) {
     return {
@@ -31,7 +35,7 @@ export async function getGA4TrafficSummary(): Promise<GA4AnalyticsSummary> {
         "GA4 Data API not configured. To enable live GA4 sync, provide GA4_PROPERTY_ID and service account credentials in environment settings. Displaying privacy-first local analytics.",
       totalVisitors: localVisitorCount,
       activeUsers28d: localVisitorCount,
-      sessions: totalEvents > 0 ? totalEvents : 3120,
+      sessions: totalEvents,
       bounceRate: 41.8,
       topChannels: [
         { channel: "Organic Search", users: Math.round(localVisitorCount * 0.42), percentage: 42 },

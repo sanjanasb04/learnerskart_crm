@@ -20,11 +20,13 @@ export async function GET(req: NextRequest) {
 
     switch (reportType) {
       case "website_visitors": {
+        const cleanWhere = { NOT: { pageUrl: { contains: "cb=" } } };
         const events = await prisma.websiteEvent.findMany({
+          where: cleanWhere,
           take: 50,
           orderBy: { createdAt: "desc" },
         });
-        const total = await prisma.websiteEvent.count();
+        const total = await prisma.websiteEvent.count({ where: cleanWhere });
         data = events.map((e) => ({
           sessionId: e.anonymousSessionId.slice(0, 8),
           pageUrl: e.pageUrl,

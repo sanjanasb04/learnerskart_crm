@@ -50,6 +50,11 @@ export async function GET(req: NextRequest) {
     if (leadSource) leadWhere.leadSource = leadSource;
     if (dateFilter.gte) leadWhere.createdAt = dateFilter;
 
+    const webEventWhere: any = {
+      NOT: { pageUrl: { contains: "cb=" } },
+    };
+    if (dateFilter.gte) webEventWhere.createdAt = dateFilter;
+
     // 1. KPI Queries
     const [
       totalLeads,
@@ -58,7 +63,7 @@ export async function GET(req: NextRequest) {
       contactedLeads,
       enrolledLeads,
       totalWebsiteEvents,
-      uniqueWebSessions,
+      uniqueWebVisitorsByIp,
       totalCalls,
       completedCalls,
       pendingFollowUps,
@@ -82,8 +87,11 @@ export async function GET(req: NextRequest) {
       }),
       prisma.lead.count({ where: { ...leadWhere, leadStatus: LeadStatus.CONVERTED } }),
 
-      prisma.websiteEvent.count(),
-      prisma.websiteEvent.groupBy({ by: ["anonymousSessionId"] }),
+      prisma.websiteEvent.count({ where: webEventWhere }),
+      prisma.websiteEvent.groupBy({
+        by: ["ipHash"],
+        where: { ...webEventWhere, ipHash: { not: null } },
+      }),
 
       prisma.call.count({
         where: effectiveEmployeeId ? { employeeId: effectiveEmployeeId } : {},
@@ -125,7 +133,7 @@ export async function GET(req: NextRequest) {
       }),
     ]);
 
-    const totalWebsiteVisitors = uniqueWebSessions.length;
+    const totalWebsiteVisitors = uniqueWebVisitorsByIp.length;
     const totalRevenue = Number(paidPayments._sum.amountPaid || 0);
     const pendingBalance = Number(pendingPaymentsAgg._sum.balanceRemaining || 0);
 
