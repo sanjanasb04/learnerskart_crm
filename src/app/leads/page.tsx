@@ -733,20 +733,20 @@ export default function LeadsPage() {
                       )}
                       <th
                         className={`py-3 px-2 ${
-                          isAdminUser ? "w-[24.5%]" : isMarketingUser ? "w-[35%]" : "w-[31%]"
+                          isAdminUser ? "w-[22.5%]" : isMarketingUser ? "w-[35%]" : "w-[31%]"
                         }`}
                       >
                         Lead ID & Name
                       </th>
-                      <th className="py-3 px-1.5 w-[12.5%]">Course & Fee</th>
+                      <th className="py-3 px-1.5 w-[12%]">Course & Fee</th>
                       <th className="py-3 px-1.5 w-[8%]">Source</th>
                       <th className="py-3 px-1.5 w-[7%]">Status</th>
                       <th className="py-3 px-1.5 w-[6.5%]">Priority</th>
-                      <th className="py-3 px-1.5 w-[10.5%]">Assigned Rep</th>
+                      <th className="py-3 px-1.5 w-[11%]">Assigned Rep</th>
                       <th className="py-3 px-1.5 w-[9%] whitespace-nowrap">Follow-up Due</th>
                       <th
                         className={`py-3 px-2 text-right ${
-                          isAdminUser ? "w-[19%]" : isMarketingUser ? "w-[11%]" : "w-[15%]"
+                          isAdminUser ? "w-[21%]" : isMarketingUser ? "w-[11%]" : "w-[15%]"
                         }`}
                       >
                         Actions
@@ -925,7 +925,7 @@ export default function LeadsPage() {
                           </td>
 
                           <td className="py-2.5 px-2 text-right" onClick={(e) => e.stopPropagation()}>
-                            <div className="flex items-center justify-end gap-1 whitespace-nowrap">
+                            <div className="flex flex-wrap items-center justify-end gap-1">
                               {(isMarketingUser || isAdminUser) && (
                                 <button
                                   onClick={() => openResourceEditor(l)}
