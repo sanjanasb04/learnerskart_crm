@@ -697,12 +697,12 @@ export default function LeadsPage() {
 
         {/* Leads Table */}
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+          <div className="overflow-x-auto lg:overflow-x-visible">
+            <table className="w-full min-w-[940px] lg:min-w-0 table-fixed text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-600 uppercase tracking-wider">
                   {isAdminUser && (
-                    <th className="py-3.5 px-3 w-10">
+                    <th className="py-3 px-2 w-8">
                       <input
                         type="checkbox"
                         checked={leads.length > 0 && selectedLeadIds.length === leads.length}
@@ -714,14 +714,20 @@ export default function LeadsPage() {
                       />
                     </th>
                   )}
-                  <th className="py-3.5 px-4">Lead ID & Name</th>
-                  <th className="py-3.5 px-4">Course & Expected Fee</th>
-                  <th className="py-3.5 px-4">Source & Campaign</th>
-                  <th className="py-3.5 px-4">Status</th>
-                  <th className="py-3.5 px-4">Priority</th>
-                  <th className="py-3.5 px-4">Assigned Rep</th>
-                  <th className="py-3.5 px-4">Follow-up Due</th>
-                  <th className="py-3.5 px-4 text-right">Actions</th>
+                  <th className="py-3 px-2.5">Lead ID & Name</th>
+                  <th className="py-3 px-2 w-32">Course & Fee</th>
+                  <th className="py-3 px-2 w-[84px]">Source</th>
+                  <th className="py-3 px-2 w-[74px]">Status</th>
+                  <th className="py-3 px-2 w-[66px]">Priority</th>
+                  <th className="py-3 px-2 w-[110px]">Assigned Rep</th>
+                  <th className="py-3 px-2 w-[92px] whitespace-nowrap">Follow-up Due</th>
+                  <th
+                    className={`py-3 px-2.5 text-right ${
+                      isAdminUser ? "w-[188px]" : isMarketingUser ? "w-[96px]" : "w-[140px]"
+                    }`}
+                  >
+                    Actions
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
@@ -750,7 +756,7 @@ export default function LeadsPage() {
                       onClick={() => setSelectedLead(l)}
                     >
                       {isAdminUser && (
-                        <td className="py-3.5 px-3" onClick={(e) => e.stopPropagation()}>
+                        <td className="py-2.5 px-2" onClick={(e) => e.stopPropagation()}>
                           <input
                             type="checkbox"
                             checked={selectedLeadIds.includes(l.id)}
@@ -765,73 +771,91 @@ export default function LeadsPage() {
                           />
                         </td>
                       )}
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                      <td className="py-2.5 px-2.5 min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="shrink-0 whitespace-nowrap text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
                             {l.leadCode}
                           </span>
-                          <span className="font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
+                          <span
+                            className="font-bold text-slate-900 group-hover:text-blue-600 transition-colors truncate"
+                            title={l.fullName}
+                          >
                             {l.fullName}
                           </span>
                         </div>
-                        <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
-                          <span>{l.email}</span>
-                          <span>•</span>
-                          <span>{l.phoneNumber}</span>
-                          {l.city && <span>({l.city})</span>}
-                          {l.designation && (
-                            <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100 text-[10px] font-medium">
-                              {l.designation}
-                            </span>
-                          )}
-                          {l.linkedinUrl && (
-                            <a
-                              href={l.linkedinUrl.startsWith("http") ? l.linkedinUrl : `https://${l.linkedinUrl}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={(e) => e.stopPropagation()}
-                              className="text-[10px] font-semibold text-blue-600 hover:underline inline-flex items-center gap-0.5"
-                            >
-                              <Link2 className="w-3 h-3" />
-                              LinkedIn
-                            </a>
-                          )}
+                        <div
+                          className="text-[11px] text-slate-500 mt-0.5 truncate"
+                          title={`${l.email} • ${l.phoneNumber}${l.city ? ` (${l.city})` : ""}`}
+                        >
+                          {l.email} • {l.phoneNumber}
+                          {l.city ? ` (${l.city})` : ""}
                         </div>
+                        {(l.designation || l.linkedinUrl) && (
+                          <div className="text-[10px] mt-0.5 flex items-center gap-1.5 min-w-0">
+                            {l.designation && (
+                              <span
+                                className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100 font-medium truncate max-w-[140px]"
+                                title={l.designation}
+                              >
+                                {l.designation}
+                              </span>
+                            )}
+                            {l.linkedinUrl && (
+                              <a
+                                href={l.linkedinUrl.startsWith("http") ? l.linkedinUrl : `https://${l.linkedinUrl}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                className="shrink-0 font-semibold text-blue-600 hover:underline inline-flex items-center gap-0.5"
+                              >
+                                <Link2 className="w-3 h-3" />
+                                LinkedIn
+                              </a>
+                            )}
+                          </div>
+                        )}
                       </td>
 
-                      <td className="py-3.5 px-4">
-                        <div className="font-medium text-slate-800 truncate max-w-[180px]">
+                      <td className="py-2.5 px-2 min-w-0">
+                        <div
+                          className="font-medium text-slate-800 truncate text-[11px]"
+                          title={l.course?.name || "General Enquiry"}
+                        >
                           {l.course?.name || "General Enquiry"}
                         </div>
-                        <div className="text-[11px] font-bold text-blue-600 mt-0.5">
+                        <div className="text-[11px] font-bold text-blue-600 mt-0.5 truncate">
                           {formatINR(l.expectedRevenue || l.course?.basePrice || 0)}
                         </div>
                       </td>
 
-                      <td className="py-3.5 px-4">
-                        <span className="inline-block px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                      <td className="py-2.5 px-2 min-w-0">
+                        <span
+                          className="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 truncate max-w-full"
+                          title={l.leadSource}
+                        >
                           {l.leadSource}
                         </span>
                         {l.campaign && (
-                          <div className="text-[10px] text-slate-400 truncate max-w-[140px] mt-0.5">
+                          <div className="text-[10px] text-slate-400 truncate mt-0.5" title={l.campaign}>
                             {l.campaign}
                           </div>
                         )}
                       </td>
 
-                      <td className="py-3.5 px-4">
+                      <td className="py-2.5 px-2 min-w-0">
                         <span
-                          className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-semibold border ${
+                          className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold border truncate max-w-full ${
                             STATUS_COLORS[l.leadStatus] || "bg-slate-100 text-slate-700"
                           }`}
+                          title={l.leadStatus.replace("_", " ")}
                         >
                           {l.leadStatus.replace("_", " ")}
                         </span>
                       </td>
 
-                      <td className="py-3.5 px-4">
+                      <td className="py-2.5 px-2 min-w-0">
                         <span
-                          className={`inline-block px-2 py-0.5 rounded text-[10px] ${
+                          className={`inline-block px-1.5 py-0.5 rounded text-[10px] whitespace-nowrap ${
                             PRIORITY_BADGES[l.priority]?.color || "bg-slate-100 text-slate-700"
                           }`}
                         >
@@ -839,46 +863,50 @@ export default function LeadsPage() {
                         </span>
                       </td>
 
-                      <td className="py-3.5 px-4" onClick={(e) => isAdminUser && e.stopPropagation()}>
+                      <td className="py-2.5 px-2 min-w-0" onClick={(e) => isAdminUser && e.stopPropagation()}>
                         {isAdminUser ? (
                           <select
                             value={l.assignedSalesRepId || ""}
                             onChange={(e) => handleReassignLead(l.id, e.target.value)}
-                            className="w-full max-w-[190px] px-2 py-1 text-[11px] font-medium bg-slate-50 hover:bg-white border border-slate-200 rounded-md text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
-                            title="Assign or distribute lead to a Sales Representative"
+                            className="w-full px-1.5 py-1 text-[11px] font-medium bg-slate-50 hover:bg-white border border-slate-200 rounded-md text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 truncate"
+                            title={
+                              l.assignedSalesRep
+                                ? `${l.assignedSalesRep.name} (${l.assignedSalesRep.email})`
+                                : "Assign or distribute lead to a Sales Representative"
+                            }
                           >
                             <option value="">Unassigned</option>
                             {reps.map((r) => (
                               <option key={r.id} value={r.id}>
-                                {r.designation || r.name} ({r.email})
+                                {r.designation || r.name}
                               </option>
                             ))}
                           </select>
                         ) : (
                           <>
-                            <div className="text-slate-800 font-medium">
+                            <div className="text-slate-800 font-medium truncate text-[11px]">
                               {l.assignedSalesRep?.name || "Unassigned"}
                             </div>
-                            <div className="text-[10px] text-slate-400">
+                            <div className="text-[10px] text-slate-400 truncate">
                               {l.assignedSalesRep?.email}
                             </div>
                           </>
                         )}
                       </td>
 
-                      <td className="py-3.5 px-4">
-                        <div className="text-slate-700 font-medium flex items-center gap-1">
-                          <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                      <td className="py-2.5 px-2 min-w-0">
+                        <div className="text-slate-700 font-medium flex items-center gap-1 whitespace-nowrap text-[11px]">
+                          <Calendar className="w-3 h-3 text-slate-400 shrink-0" />
                           <span>{formatISTDate(l.nextFollowUpDate)}</span>
                         </div>
                       </td>
 
-                      <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-end gap-1.5">
+                      <td className="py-2.5 px-2.5 text-right" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-end gap-1 whitespace-nowrap">
                           {(isMarketingUser || isAdminUser) && (
                             <button
                               onClick={() => openResourceEditor(l)}
-                              className="px-2 py-1 text-[11px] font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 rounded border border-amber-200 transition-colors flex items-center gap-1"
+                              className="px-1.5 py-1 text-[10px] font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 rounded border border-amber-200 transition-colors inline-flex items-center gap-1 shrink-0"
                               title="Update Lead Resources (Source, Campaign, UTM)"
                             >
                               <Megaphone className="w-3 h-3" />
@@ -899,10 +927,10 @@ export default function LeadsPage() {
                                 });
                                 setIsCallOpen(true);
                               }}
-                              className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors"
+                              className="p-1 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded transition-colors shrink-0"
                               title="Log Call"
                             >
-                              <PhoneCall className="w-4 h-4" />
+                              <PhoneCall className="w-3.5 h-3.5" />
                             </button>
                           )}
 
@@ -920,7 +948,7 @@ export default function LeadsPage() {
                                 });
                                 setIsConvertOpen(true);
                               }}
-                              className="px-2 py-1 text-[11px] font-bold text-blue-600 hover:bg-blue-50 rounded border border-blue-200 transition-colors flex items-center gap-1"
+                              className="px-1.5 py-1 text-[10px] font-bold text-blue-600 hover:bg-blue-50 rounded border border-blue-200 transition-colors inline-flex items-center gap-1 shrink-0"
                               title="Convert to Contact & Sales Deal"
                             >
                               <GitBranch className="w-3 h-3" />
@@ -931,10 +959,10 @@ export default function LeadsPage() {
                           {isAdminUser && (
                             <button
                               onClick={() => handleDeleteLead(l.id, l.fullName)}
-                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                              className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors shrink-0"
                               title="Delete Lead"
                             >
-                              <Trash2 className="w-4 h-4" />
+                              <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           )}
                         </div>
