@@ -709,12 +709,12 @@ export default function LeadsPage() {
 
           return (
             <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-              <div className="overflow-x-auto lg:overflow-x-hidden">
-                <table className="w-full min-w-[920px] lg:min-w-0 table-fixed text-left border-collapse">
+              <div className="w-full overflow-x-auto md:overflow-x-hidden">
+                <table className="w-full min-w-[760px] md:min-w-0 table-fixed text-left border-collapse">
                   <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-600 uppercase tracking-wider">
+                    <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
                       {isAdminUser && (
-                        <th className="py-3 px-2 w-[3%]">
+                        <th className="py-3.5 px-3 w-[4%]">
                           <input
                             type="checkbox"
                             checked={allPageSelected}
@@ -731,39 +731,26 @@ export default function LeadsPage() {
                           />
                         </th>
                       )}
-                      <th
-                        className={`py-3 px-2 ${
-                          isAdminUser ? "w-[22.5%]" : isMarketingUser ? "w-[35%]" : "w-[31%]"
-                        }`}
-                      >
-                        Lead ID & Name
+                      <th className={`py-3.5 px-3 ${isAdminUser ? "w-[30%]" : "w-[34%]"}`}>
+                        Lead ID & Details
                       </th>
-                      <th className="py-3 px-1.5 w-[12%]">Course & Fee</th>
-                      <th className="py-3 px-1.5 w-[8%]">Source</th>
-                      <th className="py-3 px-1.5 w-[7%]">Status</th>
-                      <th className="py-3 px-1.5 w-[6.5%]">Priority</th>
-                      <th className="py-3 px-1.5 w-[11%]">Assigned Rep</th>
-                      <th className="py-3 px-1.5 w-[9%] whitespace-nowrap">Follow-up Due</th>
-                      <th
-                        className={`py-3 px-2 text-right ${
-                          isAdminUser ? "w-[21%]" : isMarketingUser ? "w-[11%]" : "w-[15%]"
-                        }`}
-                      >
-                        Actions
-                      </th>
+                      <th className="py-3.5 px-3 w-[22%]">Course, Fee & Source</th>
+                      <th className="py-3.5 px-3 w-[12%]">Status & Priority</th>
+                      <th className="py-3.5 px-3 w-[16%]">Rep & Follow-up</th>
+                      <th className="py-3.5 px-3 w-[16%] text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 text-xs">
+                  <tbody className="divide-y divide-slate-200/80 text-xs">
                     {loading ? (
                       <tr>
-                        <td colSpan={isAdminUser ? 9 : 8} className="py-12 text-center text-slate-400">
+                        <td colSpan={isAdminUser ? 6 : 5} className="py-12 text-center text-slate-400">
                           <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
                           Loading leads...
                         </td>
                       </tr>
                     ) : paginatedLeads.length === 0 ? (
                       <tr>
-                        <td colSpan={isAdminUser ? 9 : 8} className="py-12 text-center text-slate-400">
+                        <td colSpan={isAdminUser ? 6 : 5} className="py-12 text-center text-slate-400">
                           <Users2 className="w-10 h-10 mx-auto text-slate-300 mb-2" />
                           <p className="font-semibold text-slate-700">No leads found</p>
                           <p className="text-xs text-slate-400 mt-1">
@@ -775,11 +762,11 @@ export default function LeadsPage() {
                       paginatedLeads.map((l) => (
                         <tr
                           key={l.id}
-                          className="hover:bg-slate-50/80 transition-colors group cursor-pointer"
+                          className="hover:bg-slate-50/90 transition-colors group cursor-pointer"
                           onClick={() => setSelectedLead(l)}
                         >
                           {isAdminUser && (
-                            <td className="py-2.5 px-2" onClick={(e) => e.stopPropagation()}>
+                            <td className="py-4 px-3 align-top" onClick={(e) => e.stopPropagation()}>
                               <input
                                 type="checkbox"
                                 checked={selectedLeadIds.includes(l.id)}
@@ -790,36 +777,31 @@ export default function LeadsPage() {
                                       : prev.filter((id) => id !== l.id)
                                   );
                                 }}
-                                className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                className="mt-1 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                               />
                             </td>
                           )}
-                          <td className="py-2.5 px-2 min-w-0">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span className="shrink-0 whitespace-nowrap text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+
+                          {/* Col 1: Lead ID, Name, Email, Phone, Designation & LinkedIn */}
+                          <td className="py-4 px-3 align-top">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="shrink-0 whitespace-nowrap text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
                                 {l.leadCode}
                               </span>
-                              <span
-                                className="font-bold text-slate-900 group-hover:text-blue-600 transition-colors truncate"
-                                title={l.fullName}
-                              >
+                              <span className="text-[13px] font-bold text-slate-900 group-hover:text-blue-600 transition-colors leading-snug">
                                 {l.fullName}
                               </span>
                             </div>
-                            <div
-                              className="text-[11px] text-slate-500 mt-0.5 truncate"
-                              title={`${l.email} • ${l.phoneNumber}${l.city ? ` (${l.city})` : ""}`}
-                            >
-                              {l.email} • {l.phoneNumber}
-                              {l.city ? ` (${l.city})` : ""}
+                            <div className="text-xs text-slate-600 mt-1.5 leading-relaxed break-words">
+                              <span>{l.email}</span>
+                              <span className="mx-1.5 text-slate-300">•</span>
+                              <span>{l.phoneNumber}</span>
+                              {l.city && <span className="text-slate-500"> ({l.city})</span>}
                             </div>
                             {(l.designation || l.linkedinUrl) && (
-                              <div className="text-[10px] mt-0.5 flex items-center gap-1.5 min-w-0">
+                              <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
                                 {l.designation && (
-                                  <span
-                                    className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100 font-medium truncate max-w-[130px]"
-                                    title={l.designation}
-                                  >
+                                  <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-medium">
                                     {l.designation}
                                   </span>
                                 )}
@@ -829,69 +811,63 @@ export default function LeadsPage() {
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     onClick={(e) => e.stopPropagation()}
-                                    className="shrink-0 font-semibold text-blue-600 hover:underline inline-flex items-center gap-0.5"
+                                    className="font-semibold text-blue-600 hover:underline inline-flex items-center gap-1"
                                   >
-                                    <Link2 className="w-3 h-3" />
-                                    LinkedIn
+                                    <Link2 className="w-3.5 h-3.5" />
+                                    LinkedIn Profile
                                   </a>
                                 )}
                               </div>
                             )}
                           </td>
 
-                          <td className="py-2.5 px-1.5 min-w-0">
-                            <div
-                              className="font-medium text-slate-800 truncate text-[11px]"
-                              title={l.course?.name || "General Enquiry"}
-                            >
+                          {/* Col 2: Course, Expected Fee, Lead Source & Campaign */}
+                          <td className="py-4 px-3 align-top">
+                            <div className="text-xs font-semibold text-slate-800 leading-snug">
                               {l.course?.name || "General Enquiry"}
                             </div>
-                            <div className="text-[11px] font-bold text-blue-600 mt-0.5 truncate">
-                              {formatINR(l.expectedRevenue || l.course?.basePrice || 0)}
+                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                              <span className="text-xs font-bold text-blue-600">
+                                {formatINR(l.expectedRevenue || l.course?.basePrice || 0)}
+                              </span>
+                              <span className="inline-block px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                                {l.leadSource}
+                              </span>
                             </div>
-                          </td>
-
-                          <td className="py-2.5 px-1.5 min-w-0">
-                            <span
-                              className="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 truncate max-w-full"
-                              title={l.leadSource}
-                            >
-                              {l.leadSource}
-                            </span>
                             {l.campaign && (
-                              <div className="text-[10px] text-slate-400 truncate mt-0.5" title={l.campaign}>
-                                {l.campaign}
+                              <div className="text-[11px] text-slate-500 mt-1.5 break-words">
+                                Campaign: {l.campaign}
                               </div>
                             )}
                           </td>
 
-                          <td className="py-2.5 px-1.5 min-w-0">
-                            <span
-                              className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold border truncate max-w-full ${
-                                STATUS_COLORS[l.leadStatus] || "bg-slate-100 text-slate-700"
-                              }`}
-                              title={l.leadStatus.replace("_", " ")}
-                            >
-                              {l.leadStatus.replace("_", " ")}
-                            </span>
+                          {/* Col 3: Status & Priority */}
+                          <td className="py-4 px-3 align-top">
+                            <div className="flex flex-col items-start gap-2">
+                              <span
+                                className={`inline-block px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                                  STATUS_COLORS[l.leadStatus] || "bg-slate-100 text-slate-700"
+                                }`}
+                              >
+                                {l.leadStatus.replace("_", " ")}
+                              </span>
+                              <span
+                                className={`inline-block px-2 py-0.5 rounded text-[11px] ${
+                                  PRIORITY_BADGES[l.priority]?.color || "bg-slate-100 text-slate-700"
+                                }`}
+                              >
+                                {PRIORITY_BADGES[l.priority]?.label || l.priority} Priority
+                              </span>
+                            </div>
                           </td>
 
-                          <td className="py-2.5 px-1.5 min-w-0">
-                            <span
-                              className={`inline-block px-1.5 py-0.5 rounded text-[10px] whitespace-nowrap ${
-                                PRIORITY_BADGES[l.priority]?.color || "bg-slate-100 text-slate-700"
-                              }`}
-                            >
-                              {PRIORITY_BADGES[l.priority]?.label || l.priority}
-                            </span>
-                          </td>
-
-                          <td className="py-2.5 px-1.5 min-w-0" onClick={(e) => isAdminUser && e.stopPropagation()}>
+                          {/* Col 4: Assigned Rep & Follow-up Due */}
+                          <td className="py-4 px-3 align-top" onClick={(e) => isAdminUser && e.stopPropagation()}>
                             {isAdminUser ? (
                               <select
                                 value={l.assignedSalesRepId || ""}
                                 onChange={(e) => handleReassignLead(l.id, e.target.value)}
-                                className="w-full px-1.5 py-1 text-[11px] font-medium bg-slate-50 hover:bg-white border border-slate-200 rounded-md text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 truncate"
+                                className="w-full px-2.5 py-1.5 text-xs font-medium bg-slate-50 hover:bg-white border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                                 title={
                                   l.assignedSalesRep
                                     ? `${l.assignedSalesRep.name} (${l.assignedSalesRep.email})`
@@ -906,88 +882,93 @@ export default function LeadsPage() {
                                 ))}
                               </select>
                             ) : (
-                              <>
-                                <div className="text-slate-800 font-medium truncate text-[11px]">
+                              <div>
+                                <div className="text-xs text-slate-800 font-semibold">
                                   {l.assignedSalesRep?.name || "Unassigned"}
                                 </div>
-                                <div className="text-[10px] text-slate-400 truncate">
-                                  {l.assignedSalesRep?.email}
-                                </div>
-                              </>
+                                {l.assignedSalesRep?.email && (
+                                  <div className="text-[11px] text-slate-500 mt-0.5 break-all">
+                                    {l.assignedSalesRep.email}
+                                  </div>
+                                )}
+                              </div>
                             )}
-                          </td>
 
-                          <td className="py-2.5 px-1.5 min-w-0">
-                            <div className="text-slate-700 font-medium flex items-center gap-1 whitespace-nowrap text-[11px]">
-                              <Calendar className="w-3 h-3 text-slate-400 shrink-0" />
+                            <div className="mt-2.5 text-xs text-slate-600 font-medium flex items-center gap-1.5">
+                              <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                               <span>{formatISTDate(l.nextFollowUpDate)}</span>
                             </div>
                           </td>
 
-                          <td className="py-2.5 px-2 text-right" onClick={(e) => e.stopPropagation()}>
-                            <div className="flex flex-wrap items-center justify-end gap-1">
-                              {(isMarketingUser || isAdminUser) && (
-                                <button
-                                  onClick={() => openResourceEditor(l)}
-                                  className="px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 rounded border border-amber-200 transition-colors inline-flex items-center gap-0.5 shrink-0"
-                                  title="Update Lead Resources (Source, Campaign, UTM)"
-                                >
-                                  <Megaphone className="w-3 h-3" />
-                                  <span>Resources</span>
-                                </button>
-                              )}
+                          {/* Col 5: Actions (Spacious 2-row stack) */}
+                          <td className="py-4 px-3 align-top text-right" onClick={(e) => e.stopPropagation()}>
+                            <div className="flex flex-col items-end gap-2">
+                              <div className="flex items-center justify-end gap-1.5">
+                                {(isMarketingUser || isAdminUser) && (
+                                  <button
+                                    onClick={() => openResourceEditor(l)}
+                                    className="px-2.5 py-1 text-[11px] font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 rounded-md border border-amber-200 transition-colors inline-flex items-center gap-1"
+                                    title="Update Lead Resources (Source, Campaign, UTM)"
+                                  >
+                                    <Megaphone className="w-3.5 h-3.5" />
+                                    <span>Resources</span>
+                                  </button>
+                                )}
 
-                              {!isMarketingUser && (
-                                <button
-                                  onClick={() => {
-                                    setLeadToActOn(l);
-                                    setCallData({
-                                      durationSeconds: "180",
-                                      outcome: "INTERESTED",
-                                      discussionNotes: "",
-                                      nextAction: "Follow up",
-                                      nextFollowUpDate: "",
-                                    });
-                                    setIsCallOpen(true);
-                                  }}
-                                  className="p-1 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded transition-colors shrink-0"
-                                  title="Log Call"
-                                >
-                                  <PhoneCall className="w-3.5 h-3.5" />
-                                </button>
-                              )}
+                                {!isMarketingUser && (
+                                  <button
+                                    onClick={() => {
+                                      setLeadToActOn(l);
+                                      setCallData({
+                                        durationSeconds: "180",
+                                        outcome: "INTERESTED",
+                                        discussionNotes: "",
+                                        nextAction: "Follow up",
+                                        nextFollowUpDate: "",
+                                      });
+                                      setIsCallOpen(true);
+                                    }}
+                                    className="p-1.5 text-slate-600 hover:text-emerald-700 bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-200 rounded-md transition-colors"
+                                    title="Log Call"
+                                  >
+                                    <PhoneCall className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
 
-                              {!isMarketingUser && l.leadStatus !== "CONVERTED" && (
-                                <button
-                                  onClick={() => {
-                                    setLeadToActOn(l);
-                                    setConvertData({
-                                      dealTitle: `${l.fullName} - ${l.course?.name || "Certification"} Deal`,
-                                      dealValue: String(l.expectedRevenue || l.course?.basePrice || 16999),
-                                      courseId: l.interestedCourseId || "",
-                                      stage: "QUALIFIED",
-                                      companyName: "",
-                                      jobTitle: l.designation || "",
-                                    });
-                                    setIsConvertOpen(true);
-                                  }}
-                                  className="px-1.5 py-0.5 text-[10px] font-bold text-blue-600 hover:bg-blue-50 rounded border border-blue-200 transition-colors inline-flex items-center gap-0.5 shrink-0"
-                                  title="Convert to Contact & Sales Deal"
-                                >
-                                  <GitBranch className="w-3 h-3" />
-                                  <span>Convert</span>
-                                </button>
-                              )}
+                              <div className="flex items-center justify-end gap-1.5">
+                                {!isMarketingUser && l.leadStatus !== "CONVERTED" && (
+                                  <button
+                                    onClick={() => {
+                                      setLeadToActOn(l);
+                                      setConvertData({
+                                        dealTitle: `${l.fullName} - ${l.course?.name || "Certification"} Deal`,
+                                        dealValue: String(l.expectedRevenue || l.course?.basePrice || 16999),
+                                        courseId: l.interestedCourseId || "",
+                                        stage: "QUALIFIED",
+                                        companyName: "",
+                                        jobTitle: l.designation || "",
+                                      });
+                                      setIsConvertOpen(true);
+                                    }}
+                                    className="px-2.5 py-1 text-[11px] font-bold text-blue-600 bg-blue-50/70 hover:bg-blue-100 rounded-md border border-blue-200 transition-colors inline-flex items-center gap-1"
+                                    title="Convert to Contact & Sales Deal"
+                                  >
+                                    <GitBranch className="w-3.5 h-3.5" />
+                                    <span>Convert</span>
+                                  </button>
+                                )}
 
-                              {isAdminUser && (
-                                <button
-                                  onClick={() => handleDeleteLead(l.id, l.fullName)}
-                                  className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors shrink-0"
-                                  title="Delete Lead"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              )}
+                                {isAdminUser && (
+                                  <button
+                                    onClick={() => handleDeleteLead(l.id, l.fullName)}
+                                    className="p-1.5 text-slate-500 hover:text-rose-700 bg-slate-50 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 rounded-md transition-colors"
+                                    title="Delete Lead"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
                             </div>
                           </td>
                         </tr>
