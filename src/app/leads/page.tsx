@@ -709,8 +709,8 @@ export default function LeadsPage() {
 
           return (
             <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-              <div className="w-full overflow-x-auto md:overflow-x-hidden">
-                <table className="w-full min-w-[760px] md:min-w-0 table-fixed text-left border-collapse">
+              <div className="w-full overflow-x-auto lg:overflow-x-hidden">
+                <table className="w-full min-w-[740px] lg:min-w-0 table-fixed text-left border-collapse">
                   <thead>
                     <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
                       {isAdminUser && (
@@ -731,13 +731,13 @@ export default function LeadsPage() {
                           />
                         </th>
                       )}
-                      <th className={`py-3.5 px-3 ${isAdminUser ? "w-[30%]" : "w-[34%]"}`}>
+                      <th className={`py-3.5 px-3 ${isAdminUser ? "w-[29%]" : "w-[33%]"}`}>
                         Lead ID & Details
                       </th>
-                      <th className="py-3.5 px-3 w-[22%]">Course, Fee & Source</th>
-                      <th className="py-3.5 px-3 w-[12%]">Status & Priority</th>
+                      <th className="py-3.5 px-3 w-[21%]">Course, Fee & Source</th>
+                      <th className="py-3.5 px-3 w-[13%]">Status & Priority</th>
                       <th className="py-3.5 px-3 w-[16%]">Rep & Follow-up</th>
-                      <th className="py-3.5 px-3 w-[16%] text-right">Actions</th>
+                      <th className="py-3.5 px-3 w-[17%] text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200/80 text-xs">
@@ -900,75 +900,71 @@ export default function LeadsPage() {
                             </div>
                           </td>
 
-                          {/* Col 5: Actions (Spacious 2-row stack) */}
+                          {/* Col 5: Actions (Spacious wrapping grid) */}
                           <td className="py-4 px-3 align-top text-right" onClick={(e) => e.stopPropagation()}>
-                            <div className="flex flex-col items-end gap-2">
-                              <div className="flex items-center justify-end gap-1.5">
-                                {(isMarketingUser || isAdminUser) && (
-                                  <button
-                                    onClick={() => openResourceEditor(l)}
-                                    className="px-2.5 py-1 text-[11px] font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 rounded-md border border-amber-200 transition-colors inline-flex items-center gap-1"
-                                    title="Update Lead Resources (Source, Campaign, UTM)"
-                                  >
-                                    <Megaphone className="w-3.5 h-3.5" />
-                                    <span>Resources</span>
-                                  </button>
-                                )}
+                            <div className="flex flex-wrap items-center justify-end gap-1.5">
+                              {(isMarketingUser || isAdminUser) && (
+                                <button
+                                  onClick={() => openResourceEditor(l)}
+                                  className="px-2 py-1 text-[11px] font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 rounded-md border border-amber-200 transition-colors inline-flex items-center gap-1"
+                                  title="Update Lead Resources (Source, Campaign, UTM)"
+                                >
+                                  <Megaphone className="w-3.5 h-3.5 shrink-0" />
+                                  <span>Resources</span>
+                                </button>
+                              )}
 
-                                {!isMarketingUser && (
-                                  <button
-                                    onClick={() => {
-                                      setLeadToActOn(l);
-                                      setCallData({
-                                        durationSeconds: "180",
-                                        outcome: "INTERESTED",
-                                        discussionNotes: "",
-                                        nextAction: "Follow up",
-                                        nextFollowUpDate: "",
-                                      });
-                                      setIsCallOpen(true);
-                                    }}
-                                    className="p-1.5 text-slate-600 hover:text-emerald-700 bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-200 rounded-md transition-colors"
-                                    title="Log Call"
-                                  >
-                                    <PhoneCall className="w-3.5 h-3.5" />
-                                  </button>
-                                )}
-                              </div>
+                              {!isMarketingUser && (
+                                <button
+                                  onClick={() => {
+                                    setLeadToActOn(l);
+                                    setCallData({
+                                      durationSeconds: "180",
+                                      outcome: "INTERESTED",
+                                      discussionNotes: "",
+                                      nextAction: "Follow up",
+                                      nextFollowUpDate: "",
+                                    });
+                                    setIsCallOpen(true);
+                                  }}
+                                  className="p-1.5 text-slate-600 hover:text-emerald-700 bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-200 rounded-md transition-colors"
+                                  title="Log Call"
+                                >
+                                  <PhoneCall className="w-3.5 h-3.5" />
+                                </button>
+                              )}
 
-                              <div className="flex items-center justify-end gap-1.5">
-                                {!isMarketingUser && l.leadStatus !== "CONVERTED" && (
-                                  <button
-                                    onClick={() => {
-                                      setLeadToActOn(l);
-                                      setConvertData({
-                                        dealTitle: `${l.fullName} - ${l.course?.name || "Certification"} Deal`,
-                                        dealValue: String(l.expectedRevenue || l.course?.basePrice || 16999),
-                                        courseId: l.interestedCourseId || "",
-                                        stage: "QUALIFIED",
-                                        companyName: "",
-                                        jobTitle: l.designation || "",
-                                      });
-                                      setIsConvertOpen(true);
-                                    }}
-                                    className="px-2.5 py-1 text-[11px] font-bold text-blue-600 bg-blue-50/70 hover:bg-blue-100 rounded-md border border-blue-200 transition-colors inline-flex items-center gap-1"
-                                    title="Convert to Contact & Sales Deal"
-                                  >
-                                    <GitBranch className="w-3.5 h-3.5" />
-                                    <span>Convert</span>
-                                  </button>
-                                )}
+                              {!isMarketingUser && l.leadStatus !== "CONVERTED" && (
+                                <button
+                                  onClick={() => {
+                                    setLeadToActOn(l);
+                                    setConvertData({
+                                      dealTitle: `${l.fullName} - ${l.course?.name || "Certification"} Deal`,
+                                      dealValue: String(l.expectedRevenue || l.course?.basePrice || 16999),
+                                      courseId: l.interestedCourseId || "",
+                                      stage: "QUALIFIED",
+                                      companyName: "",
+                                      jobTitle: l.designation || "",
+                                    });
+                                    setIsConvertOpen(true);
+                                  }}
+                                  className="px-2 py-1 text-[11px] font-bold text-blue-600 bg-blue-50/70 hover:bg-blue-100 rounded-md border border-blue-200 transition-colors inline-flex items-center gap-1"
+                                  title="Convert to Contact & Sales Deal"
+                                >
+                                  <GitBranch className="w-3.5 h-3.5 shrink-0" />
+                                  <span>Convert</span>
+                                </button>
+                              )}
 
-                                {isAdminUser && (
-                                  <button
-                                    onClick={() => handleDeleteLead(l.id, l.fullName)}
-                                    className="p-1.5 text-slate-500 hover:text-rose-700 bg-slate-50 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 rounded-md transition-colors"
-                                    title="Delete Lead"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                )}
-                              </div>
+                              {isAdminUser && (
+                                <button
+                                  onClick={() => handleDeleteLead(l.id, l.fullName)}
+                                  className="p-1.5 text-slate-500 hover:text-rose-700 bg-slate-50 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 rounded-md transition-colors"
+                                  title="Delete Lead"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
