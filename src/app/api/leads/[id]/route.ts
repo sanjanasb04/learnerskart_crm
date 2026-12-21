@@ -118,6 +118,8 @@ export async function PATCH(
       if (body.whatsappNumber !== undefined) updateData.whatsappNumber = body.whatsappNumber;
       if (body.city !== undefined) updateData.city = body.city;
       if (body.state !== undefined) updateData.state = body.state;
+      if (body.designation !== undefined) updateData.designation = body.designation?.trim() || null;
+      if (body.linkedinUrl !== undefined) updateData.linkedinUrl = body.linkedinUrl?.trim() || null;
       if (body.priority !== undefined) updateData.priority = body.priority;
       if (body.expectedRevenue !== undefined) updateData.expectedRevenue = parseFloat(body.expectedRevenue);
     }

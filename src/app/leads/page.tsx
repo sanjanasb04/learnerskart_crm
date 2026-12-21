@@ -74,6 +74,8 @@ export default function LeadsPage() {
     email: "",
     phoneNumber: "",
     whatsappNumber: "",
+    designation: "",
+    linkedinUrl: "",
     city: "Bengaluru",
     state: "Karnataka",
     interestedCourseId: "",
@@ -223,6 +225,8 @@ export default function LeadsPage() {
         email: "",
         phoneNumber: "",
         whatsappNumber: "",
+        designation: "",
+        linkedinUrl: "",
         city: "Bengaluru",
         state: "Karnataka",
         interestedCourseId: "",
@@ -770,11 +774,28 @@ export default function LeadsPage() {
                             {l.fullName}
                           </span>
                         </div>
-                        <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-2">
+                        <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
                           <span>{l.email}</span>
                           <span>•</span>
                           <span>{l.phoneNumber}</span>
                           {l.city && <span>({l.city})</span>}
+                          {l.designation && (
+                            <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100 text-[10px] font-medium">
+                              {l.designation}
+                            </span>
+                          )}
+                          {l.linkedinUrl && (
+                            <a
+                              href={l.linkedinUrl.startsWith("http") ? l.linkedinUrl : `https://${l.linkedinUrl}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="text-[10px] font-semibold text-blue-600 hover:underline inline-flex items-center gap-0.5"
+                            >
+                              <Link2 className="w-3 h-3" />
+                              LinkedIn
+                            </a>
+                          )}
                         </div>
                       </td>
 
@@ -895,7 +916,7 @@ export default function LeadsPage() {
                                   courseId: l.interestedCourseId || "",
                                   stage: "QUALIFIED",
                                   companyName: "",
-                                  jobTitle: "",
+                                  jobTitle: l.designation || "",
                                 });
                                 setIsConvertOpen(true);
                               }}
@@ -929,7 +950,7 @@ export default function LeadsPage() {
         {/* Modal: Add Lead */}
         {isAddOpen && (
           <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95">
+            <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-slate-200 animate-in fade-in zoom-in-95">
               <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center font-bold">
@@ -1005,6 +1026,32 @@ export default function LeadsPage() {
                       value={formData.whatsappNumber}
                       onChange={(e) => setFormData({ ...formData, whatsappNumber: e.target.value })}
                       placeholder="+91 98450 12345"
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Designation
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.designation}
+                      onChange={(e) => setFormData({ ...formData, designation: e.target.value })}
+                      placeholder="e.g. Project Manager"
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      LinkedIn URL
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.linkedinUrl}
+                      onChange={(e) => setFormData({ ...formData, linkedinUrl: e.target.value })}
+                      placeholder="https://www.linkedin.com/in/username"
                       className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                     />
                   </div>
@@ -1965,6 +2012,31 @@ export default function LeadsPage() {
                     <p className="font-bold text-blue-600 mt-0.5">
                       {selectedLead.leadSource} • {formatINR(selectedLead.expectedRevenue)}
                     </p>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Designation:</span>
+                    <p className="font-bold text-slate-800 mt-0.5">
+                      {selectedLead.designation || "Not specified"}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">LinkedIn URL:</span>
+                    {selectedLead.linkedinUrl ? (
+                      <a
+                        href={
+                          selectedLead.linkedinUrl.startsWith("http")
+                            ? selectedLead.linkedinUrl
+                            : `https://${selectedLead.linkedinUrl}`
+                        }
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block font-bold text-blue-600 hover:underline mt-0.5 truncate"
+                      >
+                        {selectedLead.linkedinUrl}
+                      </a>
+                    ) : (
+                      <p className="font-bold text-slate-800 mt-0.5">Not provided</p>
+                    )}
                   </div>
                 </div>
 

@@ -278,6 +278,8 @@ export async function POST(req: NextRequest) {
         const city = getField(row, ["city", "location"]) || null;
         const state = getField(row, ["state"]) || "Karnataka";
         const country = getField(row, ["country"]) || "India";
+        const designation = getField(row, ["designation", "jobtitle", "role", "title", "position"]) || null;
+        const linkedinUrl = getField(row, ["linkedin", "linkedinurl", "linkedinprofile", "profileurl"]) || null;
         const notes = getField(row, ["notes", "note", "remarks", "comment", "comments", "message"]) || `Imported from ${importSourceLabel}`;
         const sourceRaw = getField(row, ["leadsource", "source", "channel"]);
         const priorityRaw = getField(row, ["priority"]);
@@ -292,6 +294,8 @@ export async function POST(req: NextRequest) {
             city,
             state,
             country,
+            designation,
+            linkedinUrl,
             interestedCourseId,
             leadSource: normalizeLeadSource(sourceRaw),
             priority: normalizePriority(priorityRaw),

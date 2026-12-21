@@ -323,6 +323,8 @@ model Lead {
   city                   String?
   state                  String?     @default("Karnataka")
   country                String      @default("India")
+  designation            String?     @map("designation")
+  linkedinUrl            String?     @map("linkedin_url")
   interestedCourseId     String?     @map("interested_course_id")
   leadSource             LeadSource  @default(WEBSITE) @map("lead_source")
   campaign               String?
