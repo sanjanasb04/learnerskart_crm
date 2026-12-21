@@ -977,11 +977,10 @@ export default function LeadsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Full Name *
+                      Full Name
                     </label>
                     <input
                       type="text"
-                      required
                       value={formData.fullName}
                       onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
                       placeholder="e.g. Ramesh Chandra"
@@ -991,11 +990,10 @@ export default function LeadsPage() {
 
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Email Address *
+                      Email Address
                     </label>
                     <input
-                      type="email"
-                      required
+                      type="text"
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       placeholder="ramesh@company.com"
@@ -1005,11 +1003,10 @@ export default function LeadsPage() {
 
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Phone Number *
+                      Phone Number
                     </label>
                     <input
                       type="text"
-                      required
                       value={formData.phoneNumber}
                       onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
                       placeholder="+91 98450 12345"

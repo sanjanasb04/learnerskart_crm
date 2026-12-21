@@ -222,26 +222,36 @@ export async function POST(req: NextRequest) {
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       try {
-        const email = getField(row, ["email", "emailaddress", "mail", "corporateemail"]).toLowerCase();
+        const rawEmail = getField(row, ["email", "emailaddress", "mail", "corporateemail"]).toLowerCase();
         const rawName = getField(row, ["fullname", "name", "studentname", "learnername", "candidate", "candidatename", "leadname"]);
-        const fullName = rawName || (email ? email.split("@")[0] : "");
         const phoneNumber =
           getField(row, ["phonenumber", "phone", "mobile", "mobilenumber", "contact", "contactnumber", "whatsapp", "whatsappnumber"]) ||
           "Not provided";
+        const rowLinkedin = getField(row, ["linkedin", "linkedinurl", "linkedinprofile", "profileurl"]);
 
-        if (!fullName || !email) {
-          results.errors.push(`Row ${i + 2}: Missing required email or name.`);
+        if (!rawName && !rawEmail && phoneNumber === "Not provided" && !rowLinkedin) {
           continue;
         }
 
-        // Duplicate Check strictly by email
-        const existing = await prisma.lead.findFirst({
-          where: { email },
-        });
+        const email = rawEmail || "Not provided";
+        const fullName =
+          rawName ||
+          (rawEmail
+            ? rawEmail.split("@")[0]
+            : phoneNumber !== "Not provided"
+            ? phoneNumber
+            : "Unnamed Lead");
 
-        if (existing) {
-          results.skippedDuplicates++;
-          continue;
+        // Duplicate Check strictly by email when email is present
+        if (email !== "Not provided") {
+          const existing = await prisma.lead.findFirst({
+            where: { email },
+          });
+
+          if (existing) {
+            results.skippedDuplicates++;
+            continue;
+          }
         }
 
         const courseText = getField(row, ["course", "coursename", "interestedcourse", "program", "certification"]);

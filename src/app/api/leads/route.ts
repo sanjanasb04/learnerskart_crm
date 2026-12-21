@@ -103,35 +103,39 @@ export async function POST(req: NextRequest) {
       consentObtained,
     } = body;
 
-    if (!fullName || !email || !phoneNumber) {
-      return NextResponse.json(
-        { error: "Full Name, Email, and Phone Number are required" },
-        { status: 400 }
-      );
-    }
+    const cleanEmail = email?.trim() ? email.toLowerCase().trim() : "Not provided";
+    const cleanPhone = phoneNumber?.trim() ? phoneNumber.trim() : "Not provided";
+    const cleanName =
+      fullName?.trim() ||
+      (cleanEmail !== "Not provided"
+        ? cleanEmail.split("@")[0]
+        : cleanPhone !== "Not provided"
+        ? cleanPhone
+        : "Unnamed Lead");
 
-    // Duplicate detection
-    const existing = await prisma.lead.findFirst({
-      where: {
-        OR: [
-          { email: email.toLowerCase().trim() },
-          { phoneNumber: phoneNumber.trim() },
-        ],
-      },
-    });
+    // Duplicate detection only on provided non-empty email / phone
+    const dupOr: any[] = [];
+    if (cleanEmail !== "Not provided") dupOr.push({ email: cleanEmail });
+    if (cleanPhone !== "Not provided") dupOr.push({ phoneNumber: cleanPhone });
 
-    if (existing) {
-      return NextResponse.json(
-        {
-          error: `Duplicate detected: A lead with this ${
-            existing.email.toLowerCase() === email.toLowerCase().trim()
-              ? "email"
-              : "phone number"
-          } already exists (${existing.leadCode} - ${existing.fullName}).`,
-          duplicateLeadId: existing.id,
-        },
-        { status: 409 }
-      );
+    if (dupOr.length > 0) {
+      const existing = await prisma.lead.findFirst({
+        where: { OR: dupOr },
+      });
+
+      if (existing) {
+        return NextResponse.json(
+          {
+            error: `Duplicate detected: A lead with this ${
+              cleanEmail !== "Not provided" && existing.email.toLowerCase() === cleanEmail
+                ? "email"
+                : "phone number"
+            } already exists (${existing.leadCode} - ${existing.fullName}).`,
+            duplicateLeadId: existing.id,
+          },
+          { status: 409 }
+        );
+      }
     }
 
     const isAdminUser =
@@ -181,9 +185,9 @@ export async function POST(req: NextRequest) {
     const lead = await prisma.lead.create({
       data: {
         leadCode,
-        fullName: fullName.trim(),
-        email: email.toLowerCase().trim(),
-        phoneNumber: phoneNumber.trim(),
+        fullName: cleanName,
+        email: cleanEmail,
+        phoneNumber: cleanPhone,
         whatsappNumber: whatsappNumber?.trim() || null,
         city: city || null,
         state: state || "Karnataka",
